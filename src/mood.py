@@ -115,7 +115,7 @@ def recommend_by_mood(user_input, n=5, type_filter=None, bundle=None,
     allowed = np.ones(len(meta), dtype=bool)
     if mood:
         g = meta["listed_in"].str.lower()
-        allowed = g.apply(lambda s: any(k in s for k in MOODS[mood]["genres"])).values
+        allowed = g.apply(lambda s: any(k in s for k in MOODS[mood]["genres"])).to_numpy(copy=True)
     if type_filter:
         allowed &= (meta["type"] == type_filter).values
 
