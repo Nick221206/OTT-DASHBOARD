@@ -395,10 +395,17 @@ def page_mood():
         with st.spinner("Loading posters..."):
             urls = get_posters(tuple((c.imdb_id, c.title, c.year, c.type == "TV Show")
                                      for c in cards), key)
-    for col, c, url in zip(st.columns(5), cards, urls):
+    for i, (col, c, url) in enumerate(zip(st.columns(5), cards, urls)):
         col.markdown(card_html(c, url), unsafe_allow_html=True)
-        with col.expander("Story"):
-            st.write(c.story)
+        if col.button(" Story", key=f"mood_story_{i}"):
+            show_details({
+                "title": c.title, "year": c.year, "is_tv": c.type == "TV Show", "type": c.type,
+                "imdb_id": c.imdb_id if c.imdb_id != "nan" else "",
+                "imdb_rating": float(c.imdb_rating) if pd.notna(c.imdb_rating) else None,
+                "genres": c.genres,
+                "platforms": c.platforms if isinstance(c.platforms, str) else "",
+                "poster": url, "story": c.story,
+            }, key)
 
 
 IMG_BASE = "https://image.tmdb.org/t/p/w300"
@@ -516,7 +523,8 @@ def get_details(imdb_id, title, year, is_tv, key):
 def show_details(info, key):
     d = get_details(info["imdb_id"], info["title"], info["year"], info["is_tv"], key)
     left, right = st.columns([1, 2])
-    left.image(info["poster"])
+    if info["poster"]:
+        left.image(info["poster"])
     with right:
         st.subheader(f"{info['title']} ({info['year'] or '?'})")
         st.caption(f"{info['type']} · {info['platforms'] or 'Platform unknown'}")
@@ -534,7 +542,7 @@ def show_details(info, key):
         if d and d["overview"]:
             st.write(d["overview"])
         else:
-            st.write("No story is available for this title on TMDB.")
+            st.write(info.get("story") or "No story is available for this title on TMDB.")
 
         genres = ", ".join(d["genres"]) if d and d["genres"] else (info["genres"] or "")
         if genres:
