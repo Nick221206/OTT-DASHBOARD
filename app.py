@@ -13,6 +13,7 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -331,27 +332,73 @@ def page_rating():
         st.caption("Baseline accuracy (always guessing 'not high') is about 61.9%.")
 
 
-def page_mood():
-    st.title(" Mood-Based Discovery")
-    labels = {f"{d['emojis'][0]} {m.title()}": m for m, d in MOODS.items()}
-    choice = st.radio("How are you feeling?", list(labels), horizontal=True)
-    text = st.text_input("...or type a mood or a few words (optional, overrides the choice above)")
-    kind = st.selectbox("Show me", ["Anything", "Movie", "TV Show"])
+MOOD_COLORS = ["#F59E0B", "#2563EB", "#E50914", "#7C3AED", "#059669", "#DB2777", "#0891B2", "#EA580C"]
 
-    if st.button("Suggest something"):
-        user_input = text.strip() or labels[choice]
-        mood, recs = recommend_by_mood(user_input, n=5,
-                                       type_filter=None if kind == "Anything" else kind)
-        if recs.empty:
-            st.info("I couldn't find a match for that. Try another mood or different words.")
-        else:
-            st.write(f"Mood detected: **{mood or 'based on your words'}**")
-            for _, r in recs.iterrows():
-                st.markdown(f"**{r['title']}** ({r['type']}, {int(r['release_year'])})  \n"
-                            f"*{r['listed_in']}*  \n{r['description']}")
-                st.divider()
-    st.caption("This uses a hand-made mood-to-genre mapping plus TF-IDF ranking. "
-               "Nothing about you is stored.")
+
+def page_mood():
+    names = list(MOODS)
+    colors = {m: MOOD_COLORS[i % len(MOOD_COLORS)] for i, m in enumerate(names)}
+    query = st.session_state.get("mood_query")
+    color = colors.get(query, "#E50914")
+    st.markdown(f'<div class="hero" style="background:linear-gradient(120deg,{color},#1A1D26)">'
+                '<h1>How are you feeling?</h1><p>Tap a mood to get five picks</p></div>',
+                unsafe_allow_html=True)
+
+    css = "".join(
+        f".st-key-mood_{i} button {{height:110px; border:2px solid {colors[m]}; border-radius:16px; "
+        f"background:{colors[m]}{'66' if m == query else '1F'};}} "
+        f".st-key-mood_{i} button p {{font-size:1.15rem; font-weight:700;}}"
+        for i, m in enumerate(names))
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+    def choose(value):
+        st.session_state["mood_query"] = value
+
+    for start in range(0, len(names), 4):
+        for i, col in enumerate(st.columns(4), start):
+            if i < len(names):
+                m = names[i]
+                col.button(f"{MOODS[m]['emojis'][0]} {m.title()}", key=f"mood_{i}",
+                           on_click=choose, args=(m,), width="stretch")
+
+    st.text_input("...or type a few words and press Enter", key="mood_text",
+                  on_change=lambda: choose(st.session_state["mood_text"].strip() or None))
+    kind = st.selectbox("Show me", ["Anything", "Movie", "TV Show"])
+    if not query:
+        return
+
+    # keep the same picks until the mood or type changes
+    if st.session_state.get("mood_for") != (query, kind):
+        st.session_state["mood_for"] = (query, kind)
+        st.session_state["mood_result"] = recommend_by_mood(
+            query, n=5, type_filter=None if kind == "Anything" else kind)
+    mood, recs = st.session_state["mood_result"]
+    if recs.empty:
+        st.info("I couldn't find a match for that. Try another mood or different words.")
+        return
+    st.subheader(f"Picks for: {mood or query}")
+
+    cat = load_platforms()
+    cards = []
+    for _, r in recs.iterrows():
+        year = int(r["release_year"])
+        hit = cat[(cat["title"].str.lower() == r["title"].lower()) & (cat["type"] == r["type"])]
+        h = hit.iloc[0] if len(hit) else {}
+        cards.append(SimpleNamespace(
+            title=r["title"], type=r["type"], year=year, genres=r["listed_in"],
+            imdb_id=str(h.get("imdb_id", "")), imdb_rating=h.get("imdb_rating"),
+            platforms=h.get("platforms", "Netflix"), story=r["description"]))
+
+    key = tmdb_key()
+    urls = [None] * len(cards)
+    if key:
+        with st.spinner("Loading posters..."):
+            urls = get_posters(tuple((c.imdb_id, c.title, c.year, c.type == "TV Show")
+                                     for c in cards), key)
+    for col, c, url in zip(st.columns(5), cards, urls):
+        col.markdown(card_html(c, url), unsafe_allow_html=True)
+        with col.expander("Story"):
+            st.write(c.story)
 
 
 IMG_BASE = "https://image.tmdb.org/t/p/w300"
