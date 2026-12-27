@@ -687,8 +687,22 @@ def infer_genres(story, bundle, top_k=15):
     return weights, idx, sims
 
 
-FIX_GENRES = ["Drama", "Comedy", "Crime", "Mystery", "Thriller", "Romance", "Adventure",
-              "Action", "Family", "Fantasy", "Sci-Fi", "Animation", "History", "War"]
+# only genre changes that keep the story recognisably the same
+NEAR_GENRES = {
+    "Drama": ["Romance", "Crime", "Mystery"],
+    "Comedy": ["Drama", "Romance", "Family"],
+    "Crime": ["Drama", "Mystery", "Thriller"],
+    "Mystery": ["Crime", "Thriller", "Drama"],
+    "Thriller": ["Crime", "Mystery", "Drama"],
+    "Romance": ["Drama", "Comedy"],
+    "Action": ["Adventure", "Thriller", "Crime"],
+    "Adventure": ["Action", "Family", "Fantasy"],
+    "Horror": ["Thriller", "Mystery"],
+    "Fantasy": ["Adventure", "Drama"],
+    "Sci-Fi": ["Adventure", "Thriller", "Drama"],
+    "Family": ["Comedy", "Adventure"],
+}
+AGE_ORDER = ["all", "7+", "13+", "16+", "18+"]
 
 
 def score_setups(setups):
@@ -708,19 +722,27 @@ def score_setups(setups):
 def pitch_fixes(base, genre_opts, age_opts):
     """Try one change at a time and keep the best change of each kind."""
     tries = []  # (kind, advice, changed values)
-    good = [g for g in FIX_GENRES if g in genre_opts and g not in base["genres"]]
-    for g in good:
-        tries.append(("genre", f"Add a **{g}** angle to the story", {"genres": base["genres"] + [g]}))
-        for old in base["genres"]:
-            tries.append(("genre", f"Shift the focus from **{old}** to **{g}**",
-                          {"genres": [g if x == old else x for x in base["genres"]]}))
-    lengths = [30, 45, 60] if base["is_tv"] else [90, 105, 120, 140]
-    for r in lengths:
-        if r != base["runtime"]:
+    have = base["genres"]
+    for old in have:
+        for g in NEAR_GENRES.get(old, []):
+            if g not in genre_opts or g in have:
+                continue
+            if len(have) < 3:
+                tries.append(("genre", f"Add a **{g}** angle to the story", {"genres": have + [g]}))
+            tries.append(("genre", f"Lean less on **{old}** and more on **{g}**",
+                          {"genres": [g if x == old else x for x in have]}))
+    # runtime moves by 20 minutes at most (10 for TV episodes)
+    step = 10 if base["is_tv"] else 20
+    low, high = (20, 65) if base["is_tv"] else (80, 140)
+    for r in (base["runtime"] - step, base["runtime"] + step):
+        if low <= r <= high:
             tries.append(("runtime", f"Make the runtime **{r} minutes**", {"runtime": r}))
-    for a in age_opts:
-        if a not in ("Unknown", base["age"]):
-            tries.append(("age", f"Target the **{a}** age rating", {"age": a}))
+    # age rating moves one level at most
+    if base["age"] in AGE_ORDER:
+        i = AGE_ORDER.index(base["age"])
+        for a in AGE_ORDER[max(i - 1, 0):i + 2]:
+            if a != base["age"] and a in age_opts:
+                tries.append(("age", f"Target the **{a}** age rating", {"age": a}))
     for p in PLAT.values():
         if [p] != base["plats"]:
             tries.append(("platform", f"Pitch it to **{p}**", {"plats": [p]}))
