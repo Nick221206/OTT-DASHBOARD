@@ -22,7 +22,7 @@ from recommender import recommend, load_bundle  # noqa: E402
 from mood import recommend_by_mood, MOODS  # noqa: E402
 
 st.set_page_config(page_title="OTT Content Trends", page_icon="🎬", layout="wide")
-pio.templates.default = "plotly_white"
+pio.templates.default = "plotly_dark"
 px.defaults.color_discrete_sequence = ["#D7263D", "#4C9AFF", "#F5C518", "#2ECC71", "#B388FF", "#FF8A65"]
 
 st.markdown("""
@@ -31,30 +31,30 @@ st.markdown("""
 h1, h2, h3, .kpi, .card, .brand {font-family: 'Manrope', sans-serif !important;}
 .stButton button {border-radius: 999px; min-height: 44px; font-weight: 700; transition: transform .15s;}
 .stButton button:hover {transform: translateY(-2px);}
-.kpi, .card {box-shadow: 0 4px 16px rgba(27,20,48,.06);}
+.kpi, .card {box-shadow: 0 4px 16px rgba(0,0,0,.35);}
 @media (prefers-reduced-motion: reduce) {.stButton button, .card {transition: none;}}
 .block-container {padding-top: 2rem; max-width: 1250px;}
 h1, h2, h3 {letter-spacing: -0.5px;}
 .hero {background: radial-gradient(circle at 85% 10%, #6B2150, #1B1430 65%); padding: 44px 36px; border-radius: 26px; margin-bottom: 22px;}
 .hero h1 {margin: 0; font-size: 2.1rem; color: #fff;}
 .hero p {margin: 6px 0 0; color: #f1f1f1; opacity: .9;}
-.kpi {background: #FFFFFF; border: 1px solid #E8E4EE; border-radius: 14px; padding: 18px 20px;}
-.kpi .v {font-size: 1.9rem; font-weight: 700; color: #17141F;}
-.kpi .l {font-size: .8rem; color: #6B6478; text-transform: uppercase; letter-spacing: .06em;}
-.card {background: #FFFFFF; border: 1px solid #E8E4EE; border-radius: 12px; overflow: hidden; margin-bottom: 18px; transition: transform .15s, border-color .15s;}
+.kpi {background: #1A1D26; border: 1px solid #2A2E3A; border-radius: 14px; padding: 18px 20px;}
+.kpi .v {font-size: 1.9rem; font-weight: 700; color: #FAFAFA;}
+.kpi .l {font-size: .8rem; color: #9AA0AE; text-transform: uppercase; letter-spacing: .06em;}
+.card {background: #1A1D26; border: 1px solid #2A2E3A; border-radius: 12px; overflow: hidden; margin-bottom: 18px; transition: transform .15s, border-color .15s;}
 .card:hover {transform: translateY(-4px); border-color: #D7263D;}
 .card img {width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block;}
-.card .ph {width: 100%; aspect-ratio: 2/3; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #F0ECF4;}
+.card .ph {width: 100%; aspect-ratio: 2/3; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #232736;}
 .card .body {padding: 10px 12px 12px;}
-.card .t {font-weight: 600; font-size: .92rem; line-height: 1.25; color: #17141F; min-height: 2.4em;}
-.card .m {font-size: .78rem; color: #6B6478; margin-top: 4px;}
+.card .t {font-weight: 600; font-size: .92rem; line-height: 1.25; color: #FAFAFA; min-height: 2.4em;}
+.card .m {font-size: .78rem; color: #9AA0AE; margin-top: 4px;}
 .badge {display: inline-block; background: #F5C518; color: #111; font-weight: 700; font-size: .78rem; padding: 2px 8px; border-radius: 6px; margin-top: 6px;}
-.pill {display: inline-block; background: #E8E4EE; color: #4A4458; font-size: .7rem; padding: 2px 8px; border-radius: 20px; margin: 5px 4px 0 0;}
-.soon {text-align: center; padding: 60px 20px; border: 2px dashed #E8E4EE; border-radius: 16px; background: #FFFFFF;}
+.pill {display: inline-block; background: #2A2E3A; color: #cfd3dc; font-size: .7rem; padding: 2px 8px; border-radius: 20px; margin: 5px 4px 0 0;}
+.soon {text-align: center; padding: 60px 20px; border: 2px dashed #2A2E3A; border-radius: 16px; background: #1A1D26;}
 .soon .big {font-size: 3.2rem;}
 .soon h2 {margin: 10px 0 6px;}
-.soon p {color: #6B6478; max-width: 560px; margin: 0 auto;}
-[data-testid="stSidebar"] {background: #FFFFFF;}
+.soon p {color: #9AA0AE; max-width: 560px; margin: 0 auto;}
+[data-testid="stSidebar"] {background: #1A1D26;}
 footer {visibility: hidden;}
 </style>
 """, unsafe_allow_html=True)
@@ -489,12 +489,12 @@ def card_html(r, url):
 
 WALL_CSS = """<style>
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-top:10px}
-.wall .p{background:#FFFFFF;border:1px solid #E8E4EE;border-radius:12px;overflow:hidden;transition:transform .15s,border-color .15s}
+.wall .p{background:#1A1D26;border:1px solid #2A2E3A;border-radius:12px;overflow:hidden;transition:transform .15s,border-color .15s}
 .wall .p:hover{transform:translateY(-4px);border-color:#D7263D}
 .wall img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 .wall .c{padding:8px 10px}
-.wall .n{font-weight:600;font-size:.85rem;color:#17141F;line-height:1.2}
-.wall .y{font-size:.75rem;color:#6B6478;margin-top:2px}
+.wall .n{font-weight:600;font-size:.85rem;color:#FAFAFA;line-height:1.2}
+.wall .y{font-size:.75rem;color:#9AA0AE;margin-top:2px}
 </style>"""
 
 
@@ -934,16 +934,16 @@ st.markdown("""
 header[data-testid="stHeader"] {background: transparent;}
 
 .st-key-topbar {position: sticky; top: 0; z-index: 999; padding: 10px 4px;
-    margin-bottom: 18px; background: rgba(250,249,247,.92); backdrop-filter: blur(10px);
-    border-bottom: 1px solid #E8E4EE;}
-.brand {font-size: 1.3rem; font-weight: 800; color: #17141F; letter-spacing: -.5px; padding-top: 4px;}
+    margin-bottom: 18px; background: rgba(14,17,23,.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid #2A2E3A;}
+.brand {font-size: 1.3rem; font-weight: 800; color: #FAFAFA; letter-spacing: -.5px; padding-top: 4px;}
 .brand span {color: #D7263D;}
 
 .st-key-nav div[role="radiogroup"] {gap: 6px; flex-wrap: wrap; justify-content: flex-end;}
 .st-key-nav label[data-baseweb="radio"] {background: transparent; border: 1px solid transparent;
     padding: 7px 16px; border-radius: 999px; margin: 0; cursor: pointer;}
 .st-key-nav label[data-baseweb="radio"] > div:first-child {display: none;}
-.st-key-nav label[data-baseweb="radio"]:hover {background: #FFFFFF;}
+.st-key-nav label[data-baseweb="radio"]:hover {background: #1A1D26;}
 .st-key-nav label[data-baseweb="radio"]:has(input:checked) {background: #D7263D;}
 .st-key-nav label[data-baseweb="radio"]:has(input:checked) p {color: #fff; font-weight: 600;}
 
