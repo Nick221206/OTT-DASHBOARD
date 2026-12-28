@@ -810,63 +810,8 @@ def story_genres(story, weights, options):
     return picks
 
 
-@st.cache_resource
-def load_story_model():
-    """Learns from the stored stories only: no genre, runtime or platform."""
-    from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.linear_model import LogisticRegression
-
-    meta = load_bundle()["meta"]
-    rated = load_platforms().dropna(subset=["high_rating"])
-    rated = rated.assign(k=rated["title"].str.lower())[["k", "type", "high_rating", "imdb_rating"]]
-    data = meta.assign(k=meta["title"].str.lower()).merge(
-        rated.drop_duplicates(["k", "type"]), on=["k", "type"]).dropna(subset=["description"])
-    vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=2, sublinear_tf=True)
-    X = vec.fit_transform(data["description"])
-    model = LogisticRegression(max_iter=2000).fit(X, data["high_rating"].astype(int))
-    return vec, model, X, data.reset_index(drop=True)
-
-
-def page_story():
-    st.caption("Compares your story with stored Netflix stories. Genre is not used.")
-    story = st.text_area("Your story (in English, a few sentences)", key="story_only", height=140)
-    if not st.button("Predict from story", type="primary"):
-        return
-    vec, model, X, data = load_story_model()
-    q = vec.transform([story])
-    if len(story.split()) < 8 or q.nnz < 4:
-        st.warning("Please describe the story in more detail: who, what happens and what is at stake.")
-        return
-    p = float(model.predict_proba(q)[0, 1])
-    share = float(data["high_rating"].mean())
-    st.metric("Story score: chance of 7.0+", f"{p:.0%}",
-              f"{(p - share) * 100:+.0f} pts vs the {share:.0%} average")
-    st.warning("Low reliability: in testing, story-only predictions were right about 63% of the "
-               "time, against 61% for always guessing below 7.0.")
-
-    # which of the story's words moved the score
-    terms = vec.get_feature_names_out()
-    effect = sorted(((q[0, i] * model.coef_[0, i], terms[i]) for i in q.nonzero()[1]), reverse=True)
-    up = [w for v, w in effect if v > 0][:5]
-    down = [w for v, w in effect[::-1] if v < 0][:5]
-    st.write(f"**Words that raised the score:** {', '.join(up) or 'none'}")
-    st.write(f"**Words that lowered it:** {', '.join(down) or 'none'}")
-
-    sim = (X @ q.T).toarray().ravel()
-    top = [i for i in sim.argsort()[::-1][:8] if sim[i] > 0]
-    st.subheader("Closest stored stories")
-    st.dataframe(pd.DataFrame([{
-        "Title": data.at[i, "title"], "Text match": f"{sim[i]:.0%}",
-        "IMDb": data.at[i, "imdb_rating"], "Story": data.at[i, "description"]} for i in top]),
-        hide_index=True)
-
-
 def page_predictor():
     hero(" Pitch Predictor", "Describe a new story in a few lines and see how it might be rated")
-    mode = st.radio("Predict using", ["Story (stored titles)", "Production details"], horizontal=True)
-    if mode.startswith("Story"):
-        page_story()
-        return
     models, cols = load_models()
     genre_opts = sorted(c[6:] for c in cols if c.startswith("genre_"))
     age_opts = sorted(c[4:] for c in cols if c.startswith("age_"))
