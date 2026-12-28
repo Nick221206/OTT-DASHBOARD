@@ -1,5 +1,6 @@
 import os
 import sys
+import re
 import tomllib
 import numpy as np
 from sklearn.metrics.pairwise import linear_kernel
@@ -136,12 +137,16 @@ def show_prediction(probs):
     for c, (name, p) in zip(cols, probs.items()):
         c.metric(f"{name}: chance of 7.0+", f"{p:.0%}")
     avg = sum(probs.values()) / len(probs)
+    st.metric("Overall chance of 7.0+ (average of both)", f"{avg:.0%}",
+              f"{(avg - 0.38) * 100:+.0f} pts vs the 38% average title")
     if avg >= 0.5:
-        st.success("The models expect this title to be rated 7.0 or higher.")
+        st.success("Likely to be rated 7.0 or higher.")
+    elif avg >= 0.38:
+        st.info("Better than the average title, but still more likely to be rated below 7.0.")
     else:
-        st.info("The models expect this title to be rated below 7.0.")
-    st.caption("Based on genre, year, runtime, age rating and platform only. "
-               "It is a statistical estimate, not a guarantee.")
+        st.warning("Weaker than the average title.")
+    st.caption("Based on genre, runtime, age rating and platform, using titles up to 2021. "
+               "It is an estimate, not a guarantee.")
 
 
 # ---------------- TMDB ----------------
@@ -743,9 +748,6 @@ def pitch_fixes(base, genre_opts, age_opts):
         for a in AGE_ORDER[max(i - 1, 0):i + 2]:
             if a != base["age"] and a in age_opts:
                 tries.append(("age", f"Target the **{a}** age rating", {"age": a}))
-    for p in PLAT.values():
-        if [p] != base["plats"]:
-            tries.append(("platform", f"Pitch it to **{p}**", {"plats": [p]}))
 
     scores = score_setups([base] + [{**base, **t[2]} for t in tries])
     now, best = float(scores[0]), {}
@@ -780,8 +782,91 @@ def show_pitch_fixes(base, genre_opts, age_opts):
     st.caption("These are patterns in past titles, not proof that a change will improve your story.")
 
 
+# clear story words decide the genre first; similar titles fill the gaps
+STORY_WORDS = {
+    "Crime": r"kill\w*|murder\w*|gun\w*|shot|police|detective|gangster\w*|robbery|heist",
+    "Thriller": r"kill\w*|murder\w*|gun\w*|kidnap\w*|conspiracy|revenge|hostage",
+    "Romance": r"love|romance|romantic|wedding|marry|marriage|dating",
+    "Horror": r"ghost\w*|haunt\w*|demon\w*|zombie\w*|curse\w*",
+    "Sci-Fi": r"alien\w*|robot\w*|spaceship\w*|time travel",
+    "Comedy": r"funny|comedy|hilarious|prank\w*",
+}
+NON_FICTION = {"Documentary", "Reality-TV", "News", "Talk-Show", "Game-Show"}
+
+
+def story_genres(story, weights, options):
+    """Return up to 3 (genre, reason) pairs read from the story."""
+    found = []
+    for g, pattern in STORY_WORDS.items():
+        words = re.findall(rf"\b(?:{pattern})\b", story.lower())
+        if words and g in options:
+            found.append((len(words), g, "words in your story: " + ", ".join(sorted(set(words)))))
+    picks = [(g, why) for _, g, why in sorted(found, key=lambda t: -t[0])][:3]
+    for g, _ in sorted(weights.items(), key=lambda kv: -kv[1]):
+        if len(picks) >= (2 if picks else 3):
+            break
+        if g in options and g not in NON_FICTION and g not in dict(picks):
+            picks.append((g, "common among similar titles"))
+    return picks
+
+
+@st.cache_resource
+def load_story_model():
+    """Learns from the stored stories only: no genre, runtime or platform."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+
+    meta = load_bundle()["meta"]
+    rated = load_platforms().dropna(subset=["high_rating"])
+    rated = rated.assign(k=rated["title"].str.lower())[["k", "type", "high_rating", "imdb_rating"]]
+    data = meta.assign(k=meta["title"].str.lower()).merge(
+        rated.drop_duplicates(["k", "type"]), on=["k", "type"]).dropna(subset=["description"])
+    vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=2, sublinear_tf=True)
+    X = vec.fit_transform(data["description"])
+    model = LogisticRegression(max_iter=2000).fit(X, data["high_rating"].astype(int))
+    return vec, model, X, data.reset_index(drop=True)
+
+
+def page_story():
+    st.caption("Compares your story with stored Netflix stories. Genre is not used.")
+    story = st.text_area("Your story (in English, a few sentences)", key="story_only", height=140)
+    if not st.button("Predict from story", type="primary"):
+        return
+    vec, model, X, data = load_story_model()
+    q = vec.transform([story])
+    if len(story.split()) < 8 or q.nnz < 4:
+        st.warning("Please describe the story in more detail: who, what happens and what is at stake.")
+        return
+    p = float(model.predict_proba(q)[0, 1])
+    share = float(data["high_rating"].mean())
+    st.metric("Story score: chance of 7.0+", f"{p:.0%}",
+              f"{(p - share) * 100:+.0f} pts vs the {share:.0%} average")
+    st.warning("Low reliability: in testing, story-only predictions were right about 63% of the "
+               "time, against 61% for always guessing below 7.0.")
+
+    # which of the story's words moved the score
+    terms = vec.get_feature_names_out()
+    effect = sorted(((q[0, i] * model.coef_[0, i], terms[i]) for i in q.nonzero()[1]), reverse=True)
+    up = [w for v, w in effect if v > 0][:5]
+    down = [w for v, w in effect[::-1] if v < 0][:5]
+    st.write(f"**Words that raised the score:** {', '.join(up) or 'none'}")
+    st.write(f"**Words that lowered it:** {', '.join(down) or 'none'}")
+
+    sim = (X @ q.T).toarray().ravel()
+    top = [i for i in sim.argsort()[::-1][:8] if sim[i] > 0]
+    st.subheader("Closest stored stories")
+    st.dataframe(pd.DataFrame([{
+        "Title": data.at[i, "title"], "Text match": f"{sim[i]:.0%}",
+        "IMDb": data.at[i, "imdb_rating"], "Story": data.at[i, "description"]} for i in top]),
+        hide_index=True)
+
+
 def page_predictor():
     hero(" Pitch Predictor", "Describe a new story in a few lines and see how it might be rated")
+    mode = st.radio("Predict using", ["Story (stored titles)", "Production details"], horizontal=True)
+    if mode.startswith("Story"):
+        page_story()
+        return
     models, cols = load_models()
     genre_opts = sorted(c[6:] for c in cols if c.startswith("genre_"))
     age_opts = sorted(c[4:] for c in cols if c.startswith("age_"))
@@ -792,12 +877,12 @@ def page_predictor():
                     "former partner disappears, forcing him to face a conspiracy inside the police.")
     c1, c2 = st.columns(2)
     kind = c1.radio("Type", ["Movie", "TV Show"], horizontal=True)
-    year = c1.slider("Release year", 1980, 2030, 2026)
+    year = 2021  # newest year in the data; the models cannot see beyond it
     runtime = c1.slider("Runtime (minutes, per episode for TV)", 15, 240,
                         110 if kind == "Movie" else 45)
     plats = c2.multiselect("Platforms", list(PLAT.values()), default=["Netflix"])
-    age = c2.selectbox("Age rating", age_opts,
-                       index=age_opts.index("Unknown") if "Unknown" in age_opts else 0)
+    ages = [a for a in AGE_ORDER if a in age_opts]
+    age = c2.selectbox("Age rating", ages, index=ages.index("13+") if "13+" in ages else 0)
     manual = c2.multiselect("Override genres (optional, leave empty to detect from the story)",
                             genre_opts)
 
@@ -809,11 +894,8 @@ def page_predictor():
 
     bundle = load_bundle()
     weights, idx, sims = infer_genres(story, bundle)
-    if manual:
-        genres = manual
-    else:
-        ranked = [g for g, _ in sorted(weights.items(), key=lambda kv: -kv[1]) if g in genre_opts]
-        genres = ranked[:3]
+    read = story_genres(story, weights, genre_opts)
+    genres = manual or [g for g, _ in read]
     if not genres:
         st.warning("I couldn't match this story to any genre. Add more detail, "
                    "or choose genres manually with the override box.")
@@ -821,6 +903,12 @@ def page_predictor():
 
     st.subheader("Prediction")
     st.write(f"**Genres used:** {', '.join(genres)}")
+    if not manual:
+        for g, why in read:
+            st.caption(f"{g}: {why}")
+    elif read and not set(manual) & {g for g, _ in read}:
+        st.warning(f"Your story reads like {', '.join(g for g, _ in read)}, but you selected "
+                   f"{', '.join(manual)}. This score is for your selection, not the story.")
     base = {"year": year, "runtime": runtime, "is_tv": kind == "TV Show",
             "plats": plats or ["Netflix"], "genres": list(genres), "age": age}
     probs = predict_probs(year, runtime, base["is_tv"], base["plats"], genres, age)
