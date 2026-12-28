@@ -375,12 +375,13 @@ def page_mood():
     def choose(value):
         st.session_state["mood_query"] = value
 
-    for start in range(0, len(names), 5):
-        for i, col in enumerate(st.columns(5), start):
-            if i < len(names):
-                m = names[i]
-                col.button(f"{MOODS[m]['emojis'][0]} {m.title()}", key=f"mood_{i}",
-                           on_click=choose, args=(m,), width="stretch")
+    with st.container(key="mood_tiles"):
+        for start in range(0, len(names), 5):
+            for i, col in enumerate(st.columns(5), start):
+                if i < len(names):
+                    m = names[i]
+                    col.button(f"{MOODS[m]['emojis'][0]} {m.title()}", key=f"mood_{i}",
+                               on_click=choose, args=(m,), width="stretch")
 
     st.text_input("...or type a few words and press Enter", key="mood_text",
                   on_change=lambda: choose(st.session_state["mood_text"].strip() or None))
@@ -417,7 +418,8 @@ def page_mood():
             urls = get_posters(tuple((c.imdb_id, c.title, c.year, c.type == "TV Show")
                                      for c in cards), key)
     top, rest = st.columns([2, 3])
-    slots = [top, *rest.columns(2), *rest.columns(2)]
+    grid = rest.container(key="mood_grid")
+    slots = [top, *grid.columns(2), *grid.columns(2)]
     for i, (col, c, url) in enumerate(zip(slots, cards, urls)):
         if i == 0:
             col.markdown("#### Top pick")
@@ -610,7 +612,7 @@ def page_browse():
         f = f[f["imdb_rating"].between(lo, hi)]
     f = f.sort_values("imdb_rating", ascending=False).reset_index(drop=True)
 
-    with main:
+    with main.container(key="browse_grid"):
         st.write(f"**{len(f):,}** titles match")
         if f.empty:
             st.info("No titles match these filters.")
@@ -950,6 +952,23 @@ header[data-testid="stHeader"] {background: transparent;}
 @media (max-width: 640px) {
   .st-key-nav div[role="radiogroup"] {justify-content: flex-start;}
   .st-key-nav label[data-baseweb="radio"] {padding: 6px 12px;}
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<style>
+@media (max-width: 640px) {
+  .block-container {padding: 1rem .8rem 3rem;}
+  .st-key-topbar {position: static;}
+  .st-key-nav div[role="radiogroup"] {flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px;}
+  .st-key-nav label[data-baseweb="radio"] {white-space: nowrap; flex-shrink: 0;}
+  .hero {padding: 24px 18px;}
+  .hero h1 {font-size: 1.6rem;}
+  .stButton button {width: 100%; min-height: 48px;}
+  /* two posters or mood tiles per row instead of one */
+  .st-key-browse_grid [data-testid="stColumn"], .st-key-mood_grid [data-testid="stColumn"],
+  .st-key-mood_tiles [data-testid="stColumn"] {min-width: calc(50% - .5rem) !important; flex: 1 1 calc(50% - .5rem) !important;}
 }
 </style>
 """, unsafe_allow_html=True)
