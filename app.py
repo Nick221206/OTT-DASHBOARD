@@ -22,33 +22,39 @@ from recommender import recommend, load_bundle  # noqa: E402
 from mood import recommend_by_mood, MOODS  # noqa: E402
 
 st.set_page_config(page_title="OTT Content Trends", page_icon="🎬", layout="wide")
-pio.templates.default = "plotly_dark"
-px.defaults.color_discrete_sequence = ["#E50914", "#4C9AFF", "#F5C518", "#2ECC71", "#B388FF", "#FF8A65"]
+pio.templates.default = "plotly_white"
+px.defaults.color_discrete_sequence = ["#D7263D", "#4C9AFF", "#F5C518", "#2ECC71", "#B388FF", "#FF8A65"]
 
 st.markdown("""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap');
+h1, h2, h3, .kpi, .card, .brand {font-family: 'Manrope', sans-serif !important;}
+.stButton button {border-radius: 999px; min-height: 44px; font-weight: 700; transition: transform .15s;}
+.stButton button:hover {transform: translateY(-2px);}
+.kpi, .card {box-shadow: 0 4px 16px rgba(27,20,48,.06);}
+@media (prefers-reduced-motion: reduce) {.stButton button, .card {transition: none;}}
 .block-container {padding-top: 2rem; max-width: 1250px;}
 h1, h2, h3 {letter-spacing: -0.5px;}
-.hero {background: linear-gradient(120deg, #E50914 0%, #8E0E1A 45%, #1A1D26 100%); padding: 28px 32px; border-radius: 16px; margin-bottom: 22px;}
+.hero {background: radial-gradient(circle at 85% 10%, #6B2150, #1B1430 65%); padding: 44px 36px; border-radius: 26px; margin-bottom: 22px;}
 .hero h1 {margin: 0; font-size: 2.1rem; color: #fff;}
 .hero p {margin: 6px 0 0; color: #f1f1f1; opacity: .9;}
-.kpi {background: #1A1D26; border: 1px solid #2A2E3A; border-radius: 14px; padding: 18px 20px;}
-.kpi .v {font-size: 1.9rem; font-weight: 700; color: #fff;}
-.kpi .l {font-size: .8rem; color: #9AA0AE; text-transform: uppercase; letter-spacing: .06em;}
-.card {background: #1A1D26; border: 1px solid #2A2E3A; border-radius: 12px; overflow: hidden; margin-bottom: 18px; transition: transform .15s, border-color .15s;}
-.card:hover {transform: translateY(-4px); border-color: #E50914;}
+.kpi {background: #FFFFFF; border: 1px solid #E8E4EE; border-radius: 14px; padding: 18px 20px;}
+.kpi .v {font-size: 1.9rem; font-weight: 700; color: #17141F;}
+.kpi .l {font-size: .8rem; color: #6B6478; text-transform: uppercase; letter-spacing: .06em;}
+.card {background: #FFFFFF; border: 1px solid #E8E4EE; border-radius: 12px; overflow: hidden; margin-bottom: 18px; transition: transform .15s, border-color .15s;}
+.card:hover {transform: translateY(-4px); border-color: #D7263D;}
 .card img {width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block;}
-.card .ph {width: 100%; aspect-ratio: 2/3; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #232736;}
+.card .ph {width: 100%; aspect-ratio: 2/3; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #F0ECF4;}
 .card .body {padding: 10px 12px 12px;}
-.card .t {font-weight: 600; font-size: .92rem; line-height: 1.25; color: #fff; min-height: 2.4em;}
-.card .m {font-size: .78rem; color: #9AA0AE; margin-top: 4px;}
+.card .t {font-weight: 600; font-size: .92rem; line-height: 1.25; color: #17141F; min-height: 2.4em;}
+.card .m {font-size: .78rem; color: #6B6478; margin-top: 4px;}
 .badge {display: inline-block; background: #F5C518; color: #111; font-weight: 700; font-size: .78rem; padding: 2px 8px; border-radius: 6px; margin-top: 6px;}
-.pill {display: inline-block; background: #2A2E3A; color: #cfd3dc; font-size: .7rem; padding: 2px 8px; border-radius: 20px; margin: 5px 4px 0 0;}
-.soon {text-align: center; padding: 60px 20px; border: 2px dashed #2A2E3A; border-radius: 16px; background: #14161D;}
+.pill {display: inline-block; background: #E8E4EE; color: #4A4458; font-size: .7rem; padding: 2px 8px; border-radius: 20px; margin: 5px 4px 0 0;}
+.soon {text-align: center; padding: 60px 20px; border: 2px dashed #E8E4EE; border-radius: 16px; background: #FFFFFF;}
 .soon .big {font-size: 3.2rem;}
 .soon h2 {margin: 10px 0 6px;}
-.soon p {color: #9AA0AE; max-width: 560px; margin: 0 auto;}
-[data-testid="stSidebar"] {background: #12141B;}
+.soon p {color: #6B6478; max-width: 560px; margin: 0 auto;}
+[data-testid="stSidebar"] {background: #FFFFFF;}
 footer {visibility: hidden;}
 </style>
 """, unsafe_allow_html=True)
@@ -182,6 +188,13 @@ def tmdb_get(path, **params):
 def page_overview():
     hero(" OTT Content Trends and Prediction Dashboard",
          "Trends, forecasts and rating predictions across Netflix, Prime Video, Hulu and Disney+")
+    def open_page(word):
+        st.session_state["nav"] = next(name for name in PAGES if word in name)
+
+    a, b, c = st.columns(3)
+    a.button("Test a story idea", type="primary", width="stretch", on_click=open_page, args=("Pitch",))
+    b.button("Pick by mood", width="stretch", on_click=open_page, args=("Mood",))
+    c.button("Browse titles", width="stretch", on_click=open_page, args=("Browse",))
     df = load_platforms()
     c = st.columns(4)
     kpi(c[0], "Total titles", f"{len(df):,}")
@@ -337,15 +350,15 @@ def page_rating():
         st.caption("Baseline accuracy (always guessing 'not high') is about 61.9%.")
 
 
-MOOD_COLORS = ["#F59E0B", "#2563EB", "#E50914", "#7C3AED", "#059669", "#DB2777", "#0891B2", "#EA580C"]
+MOOD_COLORS = ["#F59E0B", "#2563EB", "#D7263D", "#7C3AED", "#059669", "#DB2777", "#0891B2", "#EA580C"]
 
 
 def page_mood():
     names = list(MOODS)
     colors = {m: MOOD_COLORS[i % len(MOOD_COLORS)] for i, m in enumerate(names)}
     query = st.session_state.get("mood_query")
-    color = colors.get(query, "#E50914")
-    st.markdown(f'<div class="hero" style="background:linear-gradient(120deg,{color},#1A1D26)">'
+    color = colors.get(query, "#D7263D")
+    st.markdown(f'<div class="hero" style="background:linear-gradient(120deg,{color},#1B1430)">'
                 '<h1>How are you feeling?</h1><p>Tap a mood to get five picks</p></div>',
                 unsafe_allow_html=True)
 
@@ -467,12 +480,12 @@ def card_html(r, url):
 
 WALL_CSS = """<style>
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-top:10px}
-.wall .p{background:#1A1D26;border:1px solid #2A2E3A;border-radius:12px;overflow:hidden;transition:transform .15s,border-color .15s}
-.wall .p:hover{transform:translateY(-4px);border-color:#E50914}
+.wall .p{background:#FFFFFF;border:1px solid #E8E4EE;border-radius:12px;overflow:hidden;transition:transform .15s,border-color .15s}
+.wall .p:hover{transform:translateY(-4px);border-color:#D7263D}
 .wall img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 .wall .c{padding:8px 10px}
-.wall .n{font-weight:600;font-size:.85rem;color:#fff;line-height:1.2}
-.wall .y{font-size:.75rem;color:#9AA0AE;margin-top:2px}
+.wall .n{font-weight:600;font-size:.85rem;color:#17141F;line-height:1.2}
+.wall .y{font-size:.75rem;color:#6B6478;margin-top:2px}
 </style>"""
 
 
@@ -895,17 +908,17 @@ st.markdown("""
 header[data-testid="stHeader"] {background: transparent;}
 
 .st-key-topbar {position: sticky; top: 0; z-index: 999; padding: 10px 4px;
-    margin-bottom: 18px; background: rgba(14,17,23,.92); backdrop-filter: blur(10px);
-    border-bottom: 1px solid #2A2E3A;}
-.brand {font-size: 1.3rem; font-weight: 800; color: #fff; letter-spacing: -.5px; padding-top: 4px;}
-.brand span {color: #E50914;}
+    margin-bottom: 18px; background: rgba(250,249,247,.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid #E8E4EE;}
+.brand {font-size: 1.3rem; font-weight: 800; color: #17141F; letter-spacing: -.5px; padding-top: 4px;}
+.brand span {color: #D7263D;}
 
 .st-key-nav div[role="radiogroup"] {gap: 6px; flex-wrap: wrap; justify-content: flex-end;}
 .st-key-nav label[data-baseweb="radio"] {background: transparent; border: 1px solid transparent;
     padding: 7px 16px; border-radius: 999px; margin: 0; cursor: pointer;}
 .st-key-nav label[data-baseweb="radio"] > div:first-child {display: none;}
-.st-key-nav label[data-baseweb="radio"]:hover {background: #1A1D26;}
-.st-key-nav label[data-baseweb="radio"]:has(input:checked) {background: #E50914;}
+.st-key-nav label[data-baseweb="radio"]:hover {background: #FFFFFF;}
+.st-key-nav label[data-baseweb="radio"]:has(input:checked) {background: #D7263D;}
 .st-key-nav label[data-baseweb="radio"]:has(input:checked) p {color: #fff; font-weight: 600;}
 
 @media (max-width: 640px) {
@@ -917,7 +930,7 @@ header[data-testid="stHeader"] {background: transparent;}
 
 with st.container(key="topbar"):
     left, right = st.columns([1, 3])
-    left.markdown('<div class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E50914" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-6px;margin-right:6px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z" fill="#E50914"/></svg><span>OTT</span> Insights</div>', unsafe_allow_html=True)
+    left.markdown('<div class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D7263D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-6px;margin-right:6px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z" fill="#D7263D"/></svg><span>OTT</span> Insights</div>', unsafe_allow_html=True)
     with right:
         choice = st.radio("Navigate", list(PAGES), horizontal=True,
                           label_visibility="collapsed", key="nav")
