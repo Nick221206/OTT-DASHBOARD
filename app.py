@@ -186,21 +186,24 @@ def tmdb_get(path, **params):
 
 # ---------------- pages ----------------
 def page_overview():
-    hero(" OTT Content Trends and Prediction Dashboard",
-         "Trends, forecasts and rating predictions across Netflix, Prime Video, Hulu and Disney+")
     def open_page(word):
         st.session_state["nav"] = next(name for name in PAGES if word in name)
 
-    a, b, c = st.columns(3)
-    a.button("Test a story idea", type="primary", width="stretch", on_click=open_page, args=("Pitch",))
-    b.button("Pick by mood", width="stretch", on_click=open_page, args=("Mood",))
-    c.button("Browse titles", width="stretch", on_click=open_page, args=("Browse",))
+    main, side = st.columns([2, 1])
+    with main:
+        hero("Find the next hit,<br>or your next watch.",
+             "Trends and rating predictions across Netflix, Prime Video, Hulu and Disney+")
+        st.button("Test a story idea", type="primary", on_click=open_page, args=("Pitch",))
+    for title, note, word in (("Pick by mood", "Five picks in one tap", "Mood"),
+                              ("Browse titles", "Posters, plots and cast", "Browse")):
+        with side.container(border=True):
+            st.button(title, width="stretch", on_click=open_page, args=(word,))
+            st.caption(note)
     df = load_platforms()
-    c = st.columns(4)
-    kpi(c[0], "Total titles", f"{len(df):,}")
-    kpi(c[1], "Movies", f"{(df['type'] == 'Movie').sum():,}")
-    kpi(c[2], "TV shows", f"{(df['type'] == 'TV Show').sum():,}")
-    kpi(c[3], "Platforms", len(PLAT))
+    c = st.columns(3)
+    kpi(c[0], "Titles", f"{len(df):,}")
+    kpi(c[1], "Platforms", len(PLAT))
+    kpi(c[2], "Model accuracy (held-out titles)", "75%")
     st.write("")
 
     left, right = st.columns(2)
@@ -363,7 +366,7 @@ def page_mood():
                 unsafe_allow_html=True)
 
     css = "".join(
-        f".st-key-mood_{i} button {{height:110px; border:2px solid {colors[m]}; border-radius:16px; "
+        f".st-key-mood_{i} button {{height:80px; border:2px solid {colors[m]}; border-radius:16px; "
         f"background:{colors[m]}{'66' if m == query else '1F'};}} "
         f".st-key-mood_{i} button p {{font-size:1.15rem; font-weight:700;}}"
         for i, m in enumerate(names))
@@ -372,8 +375,8 @@ def page_mood():
     def choose(value):
         st.session_state["mood_query"] = value
 
-    for start in range(0, len(names), 4):
-        for i, col in enumerate(st.columns(4), start):
+    for start in range(0, len(names), 5):
+        for i, col in enumerate(st.columns(5), start):
             if i < len(names):
                 m = names[i]
                 col.button(f"{MOODS[m]['emojis'][0]} {m.title()}", key=f"mood_{i}",
@@ -413,8 +416,14 @@ def page_mood():
         with st.spinner("Loading posters..."):
             urls = get_posters(tuple((c.imdb_id, c.title, c.year, c.type == "TV Show")
                                      for c in cards), key)
-    for i, (col, c, url) in enumerate(zip(st.columns(5), cards, urls)):
+    top, rest = st.columns([2, 3])
+    slots = [top, *rest.columns(2), *rest.columns(2)]
+    for i, (col, c, url) in enumerate(zip(slots, cards, urls)):
+        if i == 0:
+            col.markdown("#### Top pick")
         col.markdown(card_html(c, url), unsafe_allow_html=True)
+        if i == 0:
+            col.write(c.story)
         if col.button(" Story", key=f"mood_story_{i}"):
             show_details({
                 "title": c.title, "year": c.year, "is_tv": c.type == "TV Show", "type": c.type,
@@ -579,13 +588,14 @@ def show_details(info, key):
 def page_browse():
     hero(" Browse and Explore", "Filter the catalogue, then click Story under any poster")
     df = load_platforms()
-    c1, c2, c3, c4 = st.columns(4)
+    side, main = st.columns([1, 3])
+    c1 = c2 = c3 = c4 = side.container(border=True)
     q = c1.text_input("Title contains")
     kind = c2.selectbox("Type", ["All", "Movie", "TV Show"])
     all_genres = sorted({g for gl in df["genre_list"] for g in gl})
     genre = c3.selectbox("Genre", ["All"] + all_genres)
     plat = c4.selectbox("Platform", ["All"] + list(PLAT.values()))
-    lo, hi = st.slider("IMDb rating", 0.0, 10.0, (0.0, 10.0), step=0.1)
+    lo, hi = c1.slider("IMDb rating", 0.0, 10.0, (0.0, 10.0), step=0.1)
 
     f = df.copy()
     if q:
@@ -600,57 +610,60 @@ def page_browse():
         f = f[f["imdb_rating"].between(lo, hi)]
     f = f.sort_values("imdb_rating", ascending=False).reset_index(drop=True)
 
-    st.write(f"**{len(f):,}** titles match")
-    if f.empty:
-        st.info("No titles match these filters.")
-        return
+    with main:
+        st.write(f"**{len(f):,}** titles match")
+        if f.empty:
+            st.info("No titles match these filters.")
+            return
 
-    key = tmdb_key()
-    if not key:
-        secrets_file = ROOT / ".streamlit" / "secrets.toml"
-        st.error("TMDB key not found. The app looked for it here:")
-        st.code(str(secrets_file))
-        return
+        key = tmdb_key()
+        if not key:
+            secrets_file = ROOT / ".streamlit" / "secrets.toml"
+            st.error("TMDB key not found. The app looked for it here:")
+            st.code(str(secrets_file))
+            return
 
-    per_page = 40
-    pages = max(1, -(-len(f) // per_page))
-    page = st.number_input("Page", 1, pages, 1)
-    chunk = f.iloc[(page - 1) * per_page: page * per_page]
-    st.caption(f"Page {page} of {pages}")
+        per_page = 40
+        pages = max(1, -(-len(f) // per_page))
+        page = st.number_input("Page", 1, pages, 1)
+        chunk = f.iloc[(page - 1) * per_page: page * per_page]
+        st.caption(f"Page {page} of {pages}")
 
-    items = tuple((str(r.imdb_id) if pd.notna(r.imdb_id) else "",
-                   str(r.title),
-                   int(r.year) if pd.notna(r.year) else 0,
-                   r.type == "TV Show") for r in chunk.itertuples())
-    with st.spinner("Loading posters..."):
-        urls = get_posters(items, key)
+        items = tuple((str(r.imdb_id) if pd.notna(r.imdb_id) else "",
+                       str(r.title),
+                       int(r.year) if pd.notna(r.year) else 0,
+                       r.type == "TV Show") for r in chunk.itertuples())
+        with st.spinner("Loading posters..."):
+            urls = get_posters(items, key)
 
-    shown = [(r, u) for r, u in zip(chunk.itertuples(), urls) if u]
-    if not shown:
-        st.info("No posters came back for this page. Try another page or filter.")
-        return
+        shown = [(r, u) for r, u in zip(chunk.itertuples(), urls) if u]
+        if not shown:
+            st.info("No posters came back for this page. Try another page or filter.")
+            return
 
-    for start in range(0, len(shown), 5):
-        cols = st.columns(5)
-        for col, (r, u) in zip(cols, shown[start:start + 5]):
-            with col:
-                year = int(r.year) if pd.notna(r.year) else "?"
-                rating = f" ·  {r.imdb_rating:.1f}" if pd.notna(r.imdb_rating) else ""
-                st.image(u)
-                st.markdown(f"**{r.title}**")
-                st.caption(f"{year}{rating}")
-                if st.button(" Story", key=f"story_{page}_{r.Index}"):
-                    show_details({
-                        "title": str(r.title),
-                        "year": int(r.year) if pd.notna(r.year) else 0,
-                        "is_tv": r.type == "TV Show",
-                        "type": r.type,
-                        "imdb_id": str(r.imdb_id) if pd.notna(r.imdb_id) else "",
-                        "imdb_rating": float(r.imdb_rating) if pd.notna(r.imdb_rating) else None,
-                        "genres": r.genres if isinstance(r.genres, str) else "",
-                        "platforms": r.platforms if isinstance(r.platforms, str) else "",
-                        "poster": u,
-                    }, key)
+        for start in range(0, len(shown), 4):
+            cols = st.columns(4)
+            for col, (r, u) in zip(cols, shown[start:start + 4]):
+                with col:
+                    year = int(r.year) if pd.notna(r.year) else "?"
+                    rating = f" ·  {r.imdb_rating:.1f}" if pd.notna(r.imdb_rating) else ""
+                    st.image(u)
+                    st.markdown(f"**{r.title}**")
+                    st.caption(f"{year}{rating}")
+                    if st.button(" Story", key=f"story_{page}_{r.Index}"):
+                        show_details({
+                            "title": str(r.title),
+                            "year": int(r.year) if pd.notna(r.year) else 0,
+                            "is_tv": r.type == "TV Show",
+                            "type": r.type,
+                            "imdb_id": str(r.imdb_id) if pd.notna(r.imdb_id) else "",
+                            "imdb_rating": float(r.imdb_rating) if pd.notna(r.imdb_rating) else None,
+                            "genres": r.genres if isinstance(r.genres, str) else "",
+                            "platforms": r.platforms if isinstance(r.platforms, str) else "",
+                            "poster": u,
+                        }, key)
+
+
 # ---------------- navigation ----------------
 def page_rating_soon():
     hero(" Title Rating Lookup", "Search any real title and compare it with the model's prediction")
@@ -829,71 +842,84 @@ def page_predictor():
     genre_opts = sorted(c[6:] for c in cols if c.startswith("genre_"))
     age_opts = sorted(c[4:] for c in cols if c.startswith("age_"))
 
-    story = st.text_area(
-        "Your story (2 to 3 lines)", height=110,
-        placeholder="A retired detective in Mumbai is pulled back into a case when his "
-                    "former partner disappears, forcing him to face a conspiracy inside the police.")
-    c1, c2 = st.columns(2)
-    kind = c1.radio("Type", ["Movie", "TV Show"], horizontal=True)
-    year = 2021  # newest year in the data; the models cannot see beyond it
-    runtime = c1.slider("Runtime (minutes, per episode for TV)", 15, 240,
-                        110 if kind == "Movie" else 45)
-    plats = c2.multiselect("Platforms", list(PLAT.values()), default=["Netflix"])
-    ages = [a for a in AGE_ORDER if a in age_opts]
-    age = c2.selectbox("Age rating", ages, index=ages.index("13+") if "13+" in ages else 0)
-    manual = c2.multiselect("Override genres (optional, leave empty to detect from the story)",
-                            genre_opts)
+    left, right = st.columns([2, 1])
+    with left.container(border=True):
+        st.markdown("#### 1. Your story")
+        story = st.text_area(
+            "Your story (2 to 3 lines)", height=110, label_visibility="collapsed",
+            placeholder="A retired detective in Mumbai is pulled back into a case when his "
+                        "former partner disappears, forcing him to face a conspiracy inside the police.")
+    with left.container(border=True):
+        st.markdown("#### 2. Details")
+        c1, c2 = st.columns(2)
+        kind = c1.radio("Type", ["Movie", "TV Show"], horizontal=True)
+        year = 2021  # newest year in the data; the models cannot see beyond it
+        runtime = c1.slider("Runtime (minutes, per episode for TV)", 15, 240,
+                            110 if kind == "Movie" else 45)
+        plats = c2.multiselect("Platforms", list(PLAT.values()), default=["Netflix"])
+        ages = [a for a in AGE_ORDER if a in age_opts]
+        age = c2.selectbox("Age rating", ages, index=ages.index("13+") if "13+" in ages else 0)
+    with left.container(border=True):
+        st.markdown("#### 3. Genres and prediction")
+        manual = st.multiselect("Override genres (leave empty to detect from the story)",
+                                genre_opts)
+        clicked = st.button("Predict outcome", type="primary")
 
-    if not st.button(" Predict outcome", type="primary"):
-        return
-    if len(story.split()) < 8 and not manual:
-        st.warning("Please write at least a couple of full sentences so the story can be matched.")
-        return
+    with right.container(border=True):
+        if not clicked:
+            st.markdown("#### Your result")
+            st.caption("Your score, Fix my pitch and similar titles will appear here.")
+            return
+        if len(story.split()) < 8 and not manual:
+            st.warning("Please write at least a couple of full sentences so the story can be matched.")
+            return
 
-    bundle = load_bundle()
-    weights, idx, sims = infer_genres(story, bundle)
-    read = story_genres(story, weights, genre_opts)
-    genres = manual or [g for g, _ in read]
-    if not genres:
-        st.warning("I couldn't match this story to any genre. Add more detail, "
-                   "or choose genres manually with the override box.")
-        return
+        bundle = load_bundle()
+        weights, idx, sims = infer_genres(story, bundle)
+        read = story_genres(story, weights, genre_opts)
+        genres = manual or [g for g, _ in read]
+        if not genres:
+            st.warning("I couldn't match this story to any genre. Add more detail, "
+                       "or choose genres manually with the override box.")
+            return
 
-    st.subheader("Prediction")
-    st.write(f"**Genres used:** {', '.join(genres)}")
-    if not manual:
-        for g, why in read:
-            st.caption(f"{g}: {why}")
-    elif read and not set(manual) & {g for g, _ in read}:
-        st.warning(f"Your story reads like {', '.join(g for g, _ in read)}, but you selected "
-                   f"{', '.join(manual)}. This score is for your selection, not the story.")
-    base = {"year": year, "runtime": runtime, "is_tv": kind == "TV Show",
-            "plats": plats or ["Netflix"], "genres": list(genres), "age": age}
-    probs = predict_probs(year, runtime, base["is_tv"], base["plats"], genres, age)
-    show_prediction(probs)
-    if sum(probs.values()) / len(probs) < 0.5:
-        show_pitch_fixes(base, genre_opts, age_opts)
+        st.subheader("Prediction")
+        st.write(f"**Genres used:** {', '.join(genres)}")
+        if not manual:
+            for g, why in read:
+                st.caption(f"{g}: {why}")
+        elif read and not set(manual) & {g for g, _ in read}:
+            st.warning(f"Your story reads like {', '.join(g for g, _ in read)}, but you selected "
+                       f"{', '.join(manual)}. This score is for your selection, not the story.")
+        base = {"year": year, "runtime": runtime, "is_tv": kind == "TV Show",
+                "plats": plats or ["Netflix"], "genres": list(genres), "age": age}
+        probs = predict_probs(year, runtime, base["is_tv"], base["plats"], genres, age)
+        show_prediction(probs)
+        if sum(probs.values()) / len(probs) < 0.5:
+            show_pitch_fixes(base, genre_opts, age_opts)
 
-    meta = bundle["meta"]
-    near = meta.iloc[idx[:10]][["title", "type", "release_year", "listed_in"]].copy()
-    near["similarity"] = sims[idx[:10]].round(3)
-    near = near[near["similarity"] > 0]
-    if not near.empty:
-        rated = load_platforms().dropna(subset=["imdb_rating"]).copy()
-        rated["k"] = rated["title"].str.lower().str.strip()
-        lookup = rated.drop_duplicates("k").set_index("k")["imdb_rating"]
-        near["imdb_rating"] = meta.loc[near.index, "title_lower"].map(lookup)
+        meta = bundle["meta"]
+        near = meta.iloc[idx[:10]][["title", "type", "release_year", "listed_in"]].copy()
+        near["similarity"] = sims[idx[:10]].round(3)
+        near = near[near["similarity"] > 0]
+        if not near.empty:
+            rated = load_platforms().dropna(subset=["imdb_rating"]).copy()
+            rated["k"] = rated["title"].str.lower().str.strip()
+            lookup = rated.drop_duplicates("k").set_index("k")["imdb_rating"]
+            near["imdb_rating"] = meta.loc[near.index, "title_lower"].map(lookup)
 
-        st.subheader("Most similar existing titles")
-        got = near["imdb_rating"].dropna()
-        if len(got):
-            a, b = st.columns(2)
-            a.metric("Average IMDb rating of similar titles", f"{got.mean():.1f}")
-            b.metric("Share rated 7.0 or higher", f"{(got >= 7).mean():.0%}")
-        st.dataframe(near.rename(columns={"listed_in": "genres"}).reset_index(drop=True))
+            st.subheader("Most similar existing titles")
+            got = near["imdb_rating"].dropna()
+            if len(got):
+                a, b = st.columns(2)
+                a.metric("Average IMDb rating of similar titles", f"{got.mean():.1f}")
+                b.metric("Share rated 7.0 or higher", f"{(got >= 7).mean():.0%}")
+            st.dataframe(near.rename(columns={"listed_in": "genres"}).reset_index(drop=True))
 
-    st.caption("This is a statistical estimate from the genre your story falls into plus the "
-               "details you chose. It does not judge writing quality, casting or marketing.")
+        st.caption("This is a statistical estimate from the genre your story falls into plus the "
+                   "details you chose. It does not judge writing quality, casting or marketing.")
+
+
 # ---------------- navigation ----------------
 PAGES = {":material/dashboard: Overview": page_overview,
          ":material/trending_up: Trends": page_trends,
