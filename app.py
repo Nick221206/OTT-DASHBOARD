@@ -976,530 +976,202 @@ def run_pitch_prediction(
     return res
 
 
-def render_pitch_result(res, tmdb_rating=None):
-    """Unified renderer for every Pitch Predictor result."""
-    st.subheader(f"Prediction — {res.get('label', 'Pitch')}")
+def render_pitch_result(res):
+    """Clean, simple, genuine result view for the Pitch Predictor."""
     inp = res["input_summary"]
-    st.caption(
-        f"Mode: **{res['mode']}**  ·  Format: **{inp['type']}**  ·  "
-        f"Genres: **{', '.join(inp['genres'])}**  ·  "
-        f"Year: **{inp['year']}** ({inp['runtime']} min)  ·  "
-        f"Platforms: **{', '.join(inp['platforms']) or 'Platform-agnostic'}**"
-    )
+    st.subheader("Your Result")
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = st.columns(2)
     c1.metric("Predicted IMDb rating", f"{res['rating_point']:.1f} / 10")
-    c2.metric("Calibrated 80% range", f"{res['rating_lo']:.1f} – {res['rating_hi']:.1f}")
-    delta_vs_base = (res["prob_7plus"] - res["base_rate_7plus"]) * 100
-    c3.metric(
-        "Chance of 7.0+",
-        f"{res['prob_7plus']:.0%}",
-        delta=f"{delta_vs_base:+.0f} pp vs {inp['type']} avg",
-    )
-    c4.metric(
-        "Model agreement",
-        res["agreement"],
-        delta=f"{res['other_model']}: {res['other_model_rating']:.1f} ({res['other_model_prob']:.0%})",
-        delta_color="off",
-    )
+    c2.metric("Chance of good rating (7.0+)", f"{res['prob_7plus']:.0%}")
 
-    if res["verdict_tone"] == "success":
-        st.success(f"**Verdict: {res['verdict']}** — expected to score 7.0+ on IMDb ({res['model']}).")
-    elif res["verdict_tone"] == "warning":
-        st.warning(f"**Verdict: {res['verdict']}** — borderline confidence (40–60% chance of 7.0+).")
+    if res["prob_7plus"] >= 0.60:
+        st.success("**Good rating likely (7.0+)** — titles with these traits usually score well on IMDb.")
+    elif res["prob_7plus"] >= 0.40:
+        st.warning("**Borderline rating** — could go either way. Small tweaks below can push it toward 7.0+.")
     else:
-        st.info(f"**Verdict: {res['verdict']}** — expected below 7.0 on IMDb ({res['model']}).")
+        st.error("**Low rating likely (below 7.0)** — see below for why and how to make this pitch stronger.")
 
-    if tmdb_rating:
-        diff = res["rating_point"] - float(tmdb_rating)
-        st.write(
-            f"**TMDB audience rating:** {float(tmdb_rating):.1f} / 10  |  "
-            f"**Predicted IMDb vs TMDB:** {diff:+.1f} "
-            f"*(different user bases; treat as directional comparison)*"
-        )
+    st.caption(
+        f"**Genres used:** {', '.join(inp['genres'])}  ·  **{inp['type']}**, {inp['runtime']} min  ·  "
+        f"**Platform:** {', '.join(inp['platforms']) or 'Any'}"
+    )
 
-    for w in res.get("warnings", []):
-        st.warning(w)
-
-    if res.get("raw_tree_lo") is not None:
+    if res.get("genre_reasons"):
         st.caption(
-            f"80% range uses empirical residual calibration. "
-            f"Raw RF 10–90% tree quantiles: {res['raw_tree_lo']:.1f}–{res['raw_tree_hi']:.1f} "
-            f"(63.9% test coverage)."
+            "How genres were detected: "
+            + " · ".join(f"{g} ({why})" for g, why in res["genre_reasons"])
         )
+    if res.get("genre_mismatch_note"):
+        st.warning(res["genre_mismatch_note"])
 
-    # ---------- Directional local explanation ----------
-    st.markdown("#### What pushed this score up or down")
+    # Show only practical user-facing warnings (runtime/short story/mixed model signal)
+    for w in res.get("warnings", []):
+        if "clamped to 2021" in w:
+            continue
+        st.info(w)
+
+    # ---------- 1. Why it got this rating (genuine model drivers) ----------
+    st.markdown("#### Why it got this rating")
     pos = res["drivers"]["positive"]
     neg = res["drivers"]["negative"]
+    if pos:
+        st.markdown("**Helped the rating (+)**")
+        for d in pos[:3]:
+            st.markdown(f"- **{d['factor']}** (`{d['delta_rating']:+.2f}` rating)")
+    if neg:
+        st.markdown("**Lowered the rating (−)**")
+        for d in neg[:3]:
+            st.markdown(f"- **{d['factor']}** (`{d['delta_rating']:+.2f}` rating)")
     if not pos and not neg:
-        st.caption("No single factor shifted the prediction significantly relative to baseline.")
-    else:
-        d1, d2 = st.columns(2)
-        with d1:
-            st.markdown("**Pushed score UP (+)**")
-            if pos:
-                for d in pos:
-                    st.markdown(
-                        f"- **{d['factor']}**: `{d['delta_rating']:+.2f}` rating "
-                        f"(`{d['delta_prob']:+.1%}` P(7+)) — *{d['detail']}*"
-                    )
-            else:
-                st.caption("None significant.")
-        with d2:
-            st.markdown("**Pulled score DOWN (−)**")
-            if neg:
-                for d in neg:
-                    st.markdown(
-                        f"- **{d['factor']}**: `{d['delta_rating']:+.2f}` rating "
-                        f"(`{d['delta_prob']:+.1%}` P(7+)) — *{d['detail']}*"
-                    )
-            else:
-                st.caption("None significant.")
-        st.caption(
-            f"Computed via counterfactual ablation on **{res['model']}** "
-            f"(comparing the pitch with each individual factor removed or reset)."
-        )
+        st.caption("No single factor strongly pushed this pitch above or below average.")
 
     if res.get("matched_terms"):
-        terms = ", ".join(f"`{t}` ({w:.2f})" for t, w in res["matched_terms"])
-        st.markdown(f"**Matched story keywords (TF-IDF):** {terms}")
+        words = ", ".join(f"`{t}`" for t, _ in res["matched_terms"][:5])
+        st.caption(f"Story words the model picked up: {words}")
 
-    # ---------- Actionable Fix My Pitch / What-If levers ----------
-    if res.get("what_if"):
-        st.markdown("#### 🛠️ Fix my pitch — What-If levers")
-        for s in res["what_if"]:
-            st.markdown(
-                f"- **{s['change']}** → `{s['new_rating']:.1f} / 10` "
-                f"(`{s['delta_rating']:+.2f}` rating, `{s['new_prob']:.0%}` P(7+), `{s['delta_prob']:+.1%}`)"
-            )
+    # ---------- 2. How to make the story higher-rated (only when low/borderline) ----------
+    if res["prob_7plus"] < 0.60:
+        st.markdown("#### How to make this story higher-rated")
 
-    # ---------- Same-format comparable titles ----------
+        angles = res.get("story_angles", {})
+        if angles.get("cliches"):
+            for note in angles["cliches"]:
+                st.warning(note)
+
+        if angles.get("ideas"):
+            st.markdown("**Story ideas that work better in real 7.0+ titles:**")
+            for idea in angles["ideas"]:
+                lift = ""
+                if idea["delta_rating"] > 0 or idea["delta_prob"] > 0:
+                    lift = f" *(moves estimate to **{idea['new_rating']:.1f}**, `{idea['delta_prob']:+.0%}` chance of 7.0+)*"
+                st.markdown(f"- {idea['advice']}{lift}")
+
+        if res.get("what_if"):
+            st.markdown("**Format & genre tweaks (tested on the model):**")
+            for s in res["what_if"]:
+                st.markdown(
+                    f"- **{s['change']}** → **{s['new_rating']:.1f} / 10** "
+                    f"(`{s['delta_rating']:+.2f}` rating, **{s['new_prob']:.0%}** chance of 7.0+)"
+                )
+
+    # ---------- 3. Similar real titles (same format) ----------
     near = res.get("comparables", pd.DataFrame())
     cs = res.get("comp_stats", {})
     if not near.empty:
-        st.markdown(f"#### Comparable existing {cs.get('format', 'title')}s")
-        if cs.get("weak_match"):
-            st.info(
-                f"Weak catalogue match (top similarity `{cs.get('max_sim', 0):.2f}`) — "
-                "interpret comparable ratings cautiously."
-            )
+        st.markdown(f"#### Similar real {cs.get('format', 'title')}s")
         if cs.get("count_rated"):
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Median IMDb", f"{cs['median']:.1f}")
-            m2.metric("Mean IMDb", f"{cs['mean']:.1f}")
-            m3.metric("Range", f"{cs['min']:.1f} – {cs['max']:.1f}")
-            m4.metric("Share 7.0+", f"{cs['share_7plus']:.0%}")
-
-        disp = near[["title", "release_year", "listed_in", "similarity", "imdb_rating", "imdb_votes"]].copy()
-        disp.columns = ["Title", "Year", "Genres", "Similarity", "IMDb rating", "Votes"]
-        disp["Similarity"] = (disp["Similarity"] * 100).round(0).astype(int).astype(str) + "%"
+            a, b = st.columns(2)
+            a.metric("Average IMDb rating", f"{cs['mean']:.1f}")
+            b.metric("Rated 7.0 or higher", f"{cs['share_7plus']:.0%}")
+        disp = near[["title", "release_year", "listed_in", "imdb_rating"]].copy()
+        disp.columns = ["Title", "Year", "Genres", "IMDb rating"]
         disp["IMDb rating"] = disp["IMDb rating"].round(1)
-        disp["Votes"] = disp["Votes"].apply(lambda v: f"{int(v):,}" if pd.notna(v) else "—")
         st.dataframe(disp, width="stretch", hide_index=True)
 
-    st.caption(
-        "Statistical estimate from historical OTT catalogue metadata and synopsis text (up to 2021). "
-        "It does not judge writing craft, casting, budget, or marketing."
-    )
+    # ---------- 4. Plain-English basis ----------
+    with st.expander("On what basis does the model give a good or bad rating?"):
+        st.markdown(
+            """
+            - **Real dataset:** Trained on **12,569 movies and TV shows** across Netflix, Hulu, Prime Video, and Disney+ with real IMDb ratings.
+            - **Good vs. Low rule:** **7.0 or higher** on IMDb counts as a good rating. In the data, **62% of TV shows** score 7.0+, compared to **24% of movies** (38% overall).
+            - **What it looks at:** Format (Movie vs TV), runtime, genre mix (e.g., Documentary, History, Biography tend to score high; Horror and Thriller tend to score lower), platform, age rating, and key words from your story.
+            - **How accurate it is:** On unseen test titles, it predicts good vs. low ratings correctly **~76% of the time** (vs. **62%** by always guessing low) and averages **±0.74 points** error on the 1–10 scale.
+            - **What it cannot judge:** Acting, directing, screenplay quality, visuals, budget, or marketing — treat it as a reality check on past patterns, not a guarantee.
+            """
+        )
 
 
 def page_predictor():
-    hero(
-        " Pitch Predictor",
-        "Unified prediction logic with calibrated 80% uncertainty, directional drivers, "
-        "Fix-my-pitch What-If levers, and same-format comparable titles.",
-    )
+    hero(" Pitch Predictor", "Describe your story to see its expected IMDb rating and how to make it stronger")
     cols, _, _ = get_pitch_bundle()
     genre_opts = sorted(c[6:] for c in cols if c.startswith("genre_"))
     age_opts = sorted(c[4:] for c in cols if c.startswith("age_"))
     ages_ordered = [a for a in AGE_ORDER if a in age_opts] + [a for a in age_opts if a not in AGE_ORDER]
 
-    tab_story, tab_manual, tab_tmdb = st.tabs(
-        ["From Story (AI genre detection)", "Manual Inputs", "Live TMDB Lookup"]
-    )
-
-    # ---------- Tab 1: From Story ----------
-    with tab_story:
+    left, right = st.columns([2, 1])
+    with left.container(border=True):
+        st.markdown("#### 1. Your story")
         story = st.text_area(
             "Your story (2 to 3 lines)",
-            height=110,
+            height=120,
+            label_visibility="collapsed",
             placeholder="A retired detective in Mumbai is pulled back into a case when his "
             "former partner disappears, forcing him to face a conspiracy inside the police.",
         )
+
+    with left.container(border=True):
+        st.markdown("#### 2. Details")
         c1, c2 = st.columns(2)
-        kind = c1.radio("Type", ["Movie", "TV Show"], horizontal=True, key="story_kind")
-        year = c1.slider("Release year", 1980, 2030, 2026, key="story_year")
+        kind = c1.radio("Type", ["Movie", "TV Show"], horizontal=True, key="pitch_kind")
         runtime = c1.slider(
             "Runtime (minutes, per episode for TV)",
             15,
             240,
             110 if kind == "Movie" else 45,
-            key="story_runtime",
+            key="pitch_runtime",
         )
-        plats = c2.multiselect("Platforms", list(PLAT.values()), default=["Netflix"], key="story_plats")
+        plats = c2.multiselect("Platform", list(PLAT.values()), default=["Netflix"], key="pitch_plats")
         age = c2.selectbox(
             "Age rating",
             ages_ordered,
             index=ages_ordered.index("13+") if "13+" in ages_ordered else 0,
-            key="story_age",
+            key="pitch_age",
         )
-        manual = c2.multiselect(
-            "Override genres (optional — leave empty to detect from the story)",
+
+    with left.container(border=True):
+        st.markdown("#### 3. Genres and prediction")
+        manual = st.multiselect(
+            "Override genres (optional — leave empty to detect from your story)",
             genre_opts,
-            key="story_manual",
+            key="pitch_manual_genres",
         )
-        model_name = st.selectbox("Model", ["Random Forest", "XGBoost"], key="story_model")
+        clicked = st.button("Predict outcome", type="primary", key="pitch_predict_btn")
 
-        if st.button("Predict outcome", type="primary", key="story_predict"):
-            if len(story.split()) < 8 and not manual:
-                st.warning("Please write at least a couple of full sentences, or choose genres manually.")
-            else:
-                bundle = get_recommender_bundle()
-                weights, _, _ = infer_genres(story, bundle) if story.strip() else ({}, [], [])
-                read = story_genres(story, weights, genre_opts) if story.strip() else []
-                genres = manual or [g for g, _ in read]
-                if not genres:
-                    st.warning("Couldn't match this story to any genre. Add more detail or pick genres manually.")
-                else:
-                    res = run_pitch_prediction(
-                        year=year,
-                        runtime=runtime,
-                        is_tv=(kind == "TV Show"),
-                        platforms=plats,
-                        genres=genres,
-                        age=age,
-                        model_name=model_name,
-                        story=story,
-                        label="Story Pitch",
-                    )
-                    res["genre_reasons"] = [] if manual else read
-                    if manual and read and not (set(manual) & {g for g, _ in read}):
-                        res["genre_mismatch_note"] = (
-                            f"Your story reads like {', '.join(g for g, _ in read)}, "
-                            f"but you selected {', '.join(manual)}. This score reflects your override."
-                        )
-                    st.session_state["pitch_story_res"] = res
+    with right.container(border=True):
+        if clicked:
+            if len(story.split()) < 6 and not manual:
+                st.warning("Write a short 2–3 line story (or pick genres manually) to get a prediction.")
+                return
+            bundle = get_recommender_bundle()
+            weights, _, _ = infer_genres(story, bundle) if story.strip() else ({}, [], [])
+            read = story_genres(story, weights, genre_opts) if story.strip() else []
+            genres = manual or [g for g, _ in read]
+            if not genres:
+                st.warning("Couldn't detect a genre from your story. Add a bit more detail or pick genres above.")
+                return
 
-        if "pitch_story_res" in st.session_state:
-            s_res = st.session_state["pitch_story_res"]
-            if s_res.get("genre_reasons"):
-                st.caption(
-                    "Detected genres: "
-                    + " · ".join(f"**{g}** ({why})" for g, why in s_res["genre_reasons"])
+            res = run_pitch_prediction(
+                year=2021,  # newest year in the training data
+                runtime=runtime,
+                is_tv=(kind == "TV Show"),
+                platforms=plats,
+                genres=genres,
+                age=age,
+                model_name="XGBoost",
+                story=story,
+                label="Your Pitch",
+            )
+            res["genre_reasons"] = [] if manual else read
+            if manual and read and not (set(manual) & {g for g, _ in read}):
+                res["genre_mismatch_note"] = (
+                    f"Your story reads like {', '.join(g for g, _ in read)}, "
+                    f"but you selected {', '.join(manual)} — scoring your selected genres."
                 )
-            if s_res.get("genre_mismatch_note"):
-                st.warning(s_res["genre_mismatch_note"])
-            render_pitch_result(s_res)
+            st.session_state["simple_pitch_res"] = res
 
-    # ---------- Tab 2: Manual ----------
-    with tab_manual:
-        st.write("Fill in structured details directly. Routes classification to the metadata-only v1 model (zero missing-text bias).")
-        c1, c2 = st.columns(2)
-        kind2 = c1.radio("Type", ["Movie", "TV Show"], horizontal=True, key="manual_kind")
-        year2 = c1.slider("Release year", 1980, 2030, 2026, key="manual_year")
-        runtime2 = c1.slider(
-            "Runtime (minutes, per episode for TV)",
-            15,
-            240,
-            110 if kind2 == "Movie" else 45,
-            key="manual_runtime",
-        )
-        genres2 = c2.multiselect(
-            "Genres",
-            genre_opts,
-            default=["Drama"] if "Drama" in genre_opts else [],
-            key="manual_genres",
-        )
-        age2 = c2.selectbox(
-            "Age rating",
-            ages_ordered,
-            index=ages_ordered.index("Unknown") if "Unknown" in ages_ordered else 0,
-            key="manual_age",
-        )
-        plats2 = c2.multiselect("Platforms", list(PLAT.values()), default=["Netflix"], key="manual_plats")
-        model_name2 = st.selectbox("Model", ["Random Forest", "XGBoost"], key="manual_model")
-
-        if st.button("Predict outcome", type="primary", key="manual_predict"):
-            if not genres2:
-                st.warning("Please select at least one genre.")
-            else:
-                st.session_state["pitch_manual_res"] = run_pitch_prediction(
-                    year=year2,
-                    runtime=runtime2,
-                    is_tv=(kind2 == "TV Show"),
-                    platforms=plats2,
-                    genres=genres2,
-                    age=age2,
-                    model_name=model_name2,
-                    story="",
-                    label="Manual Pitch",
-                )
-
-        if "pitch_manual_res" in st.session_state:
-            render_pitch_result(st.session_state["pitch_manual_res"])
-
-    # ---------- Tab 3: Live TMDB Lookup ----------
-    with tab_tmdb:
-        st.write("Search any title on TMDB; its overview, genres, year, and runtime run through the exact same pipeline.")
-        from tmdb_enrich import search_tmdb, enrich_by_tmdb_id
-
-        if not tmdb_key():
-            st.warning("No TMDB API key found. Add `TMDB_API_KEY` to `.streamlit/secrets.toml` to use live search.")
-
-        @st.cache_data(ttl=86400)
-        def get_tmdb_genres():
-            key = tmdb_key()
-            if not key:
-                return {}
-            r = requests.get(
-                "https://api.themoviedb.org/3/genre/movie/list", params={"api_key": key}, timeout=10
+        if "simple_pitch_res" not in st.session_state:
+            st.markdown("#### Your Result")
+            st.caption(
+                "Enter your story on the left and click **Predict outcome** to see:\n\n"
+                "- Whether it's likely to get a **good (7.0+)** or **low** IMDb rating\n"
+                "- **Why** the model gave that score\n"
+                "- **How to make the story stronger** if it scores low\n"
+                "- Similar real movies or TV shows"
             )
-            mg = {g["id"]: g["name"] for g in r.json().get("genres", [])} if r.status_code == 200 else {}
-            r2 = requests.get(
-                "https://api.themoviedb.org/3/genre/tv/list", params={"api_key": key}, timeout=10
-            )
-            tg = {g["id"]: g["name"] for g in r2.json().get("genres", [])} if r2.status_code == 200 else {}
-            return {**mg, **tg}
+            return
 
-        tmdb_genres = get_tmdb_genres()
-        query = st.text_input("Search a movie or TV show on TMDB", key="tmdb_search")
-        results = search_tmdb(query) if (query and tmdb_key()) else []
-
-        selected = None
-        if results:
-            def tmdb_label(r):
-                t = r.get("title") or r.get("name", "")
-                y = (r.get("release_date") or r.get("first_air_date") or "")[:4]
-                return f"{t} ({y or '?'}) [{r.get('media_type', 'title')}]"
-
-            selected = st.selectbox("Results", results, format_func=tmdb_label, key="tmdb_select")
-
-        if selected:
-            media_type = selected.get("media_type", "movie")
-            tmdb_id = selected["id"]
-            with st.spinner("Fetching TMDB details..."):
-                details = enrich_by_tmdb_id(tmdb_id, media_type)
-
-            col1, col2 = st.columns([1, 3])
-            if selected.get("poster_path"):
-                col1.image(f"https://image.tmdb.org/t/p/w300{selected['poster_path']}", width=200)
-            else:
-                col1.write("No poster")
-
-            title = selected.get("title") or selected.get("name", "Unknown")
-            overview = selected.get("overview") or ""
-            year_str = (selected.get("release_date") or selected.get("first_air_date") or "")[:4]
-            year_val = int(year_str) if year_str.isdigit() else 2021
-
-            col2.subheader(title)
-            col2.write(f"**Type:** {media_type.title()}  |  **Year:** {year_val}")
-            if overview:
-                col2.write(overview)
-            if details.get("vote_average"):
-                col2.metric("TMDB Audience Rating", f"{details['vote_average']:.1f} / 10")
-            if details.get("vote_count"):
-                col2.write(f"Votes: {details['vote_count']:,}")
-
-            tmdb_genre_names = [
-                tmdb_genres.get(gid, "") for gid in selected.get("genre_ids", []) if tmdb_genres.get(gid)
-            ]
-            if tmdb_genre_names:
-                col2.write(f"**TMDB Genres:** {', '.join(tmdb_genre_names)}")
-            if details.get("keywords"):
-                col2.write(f"**Keywords:** {', '.join(details['keywords'][:8])}")
-            if details.get("production_companies"):
-                col2.write(f"**Production:** {', '.join(details['production_companies'][:5])}")
-            if details.get("networks") and media_type == "tv":
-                col2.write(f"**Networks:** {', '.join(details['networks'])}")
-            if details.get("trailer_key"):
-                col2.write(f"[Watch Trailer](https://www.youtube.com/watch?v={details['trailer_key']})")
-
-            mapped_genres = []
-            for gname in tmdb_genre_names:
-                for mg in GENRE_MAP.get(gname, [gname]):
-                    if mg in genre_opts and mg not in mapped_genres:
-                        mapped_genres.append(mg)
-
-            st.divider()
-            st.subheader("Run Pitch Predictor on TMDB Data")
-            c1, c2, c3 = st.columns(3)
-            is_tv_tmdb = media_type == "tv"
-            runtime_tmdb = c1.slider(
-                "Runtime (minutes)",
-                15,
-                240,
-                int(details.get("runtime") or (45 if is_tv_tmdb else 110)),
-                key=f"tmdb_runtime_{tmdb_id}",
-            )
-            year_tmdb = c2.slider(
-                "Release year",
-                1980,
-                2030,
-                min(max(year_val, 1980), 2030),
-                key=f"tmdb_year_{tmdb_id}",
-            )
-            plats_tmdb = c3.multiselect(
-                "Platforms", list(PLAT.values()), default=["Netflix"], key=f"tmdb_plats_{tmdb_id}"
-            )
-            age_tmdb = st.selectbox(
-                "Age rating",
-                ages_ordered,
-                index=ages_ordered.index("Unknown") if "Unknown" in ages_ordered else 0,
-                key=f"tmdb_age_{tmdb_id}",
-            )
-            genres_tmdb = st.multiselect(
-                "Genres (auto-mapped from TMDB, editable)",
-                genre_opts,
-                default=mapped_genres[:3] if mapped_genres else ["Drama"],
-                key=f"tmdb_genres_{tmdb_id}",
-            )
-            use_overview = st.checkbox(
-                "Include TMDB overview text in prediction",
-                value=bool(overview),
-                disabled=not bool(overview),
-                key=f"tmdb_use_ov_{tmdb_id}",
-            )
-            model_tmdb = st.selectbox("Model", ["Random Forest", "XGBoost"], key=f"tmdb_model_{tmdb_id}")
-
-            if st.button("Predict outcome", type="primary", key=f"tmdb_predict_{tmdb_id}"):
-                if not genres_tmdb:
-                    st.warning("Please select at least one genre.")
-                else:
-                    res_tmdb = run_pitch_prediction(
-                        year=year_tmdb,
-                        runtime=runtime_tmdb,
-                        is_tv=is_tv_tmdb,
-                        platforms=plats_tmdb,
-                        genres=genres_tmdb,
-                        age=age_tmdb,
-                        model_name=model_tmdb,
-                        story=overview if use_overview else "",
-                        label=f"TMDB: {title}",
-                    )
-                    res_tmdb["tmdb_rating"] = details.get("vote_average")
-                    res_tmdb["tmdb_id"] = tmdb_id
-                    st.session_state["pitch_tmdb_res"] = res_tmdb
-
-            if (
-                "pitch_tmdb_res" in st.session_state
-                and st.session_state["pitch_tmdb_res"].get("tmdb_id") == tmdb_id
-            ):
-                render_pitch_result(
-                    st.session_state["pitch_tmdb_res"],
-                    tmdb_rating=st.session_state["pitch_tmdb_res"].get("tmdb_rating"),
-                )
-
-    # ---------- Stateful side-by-side comparison ----------
-    st.divider()
-    st.subheader("Compare two pitches")
-    st.write("Both pitches stay saved in session state, so clicking **Predict Pitch B** keeps **Pitch A**.")
-
-    def _pitch_form(suffix, default_label):
-        st.markdown(f"#### {default_label}")
-        story_s = st.text_area(
-            "Story (optional)",
-            height=90,
-            placeholder="Write 2–3 lines or leave blank for metadata-only...",
-            key=f"comp_story_{suffix}",
-        )
-        kind_s = st.radio("Type", ["Movie", "TV Show"], horizontal=True, key=f"comp_kind_{suffix}")
-        year_s = st.slider("Year", 1980, 2030, 2025, key=f"comp_year_{suffix}")
-        runtime_s = st.slider(
-            "Runtime (min)", 15, 240, 110 if kind_s == "Movie" else 45, key=f"comp_runtime_{suffix}"
-        )
-        genres_s = st.multiselect(
-            "Genres (leave empty to auto-detect from story)",
-            genre_opts,
-            default=["Drama"] if suffix == "a" else ["Documentary"],
-            key=f"comp_genres_{suffix}",
-        )
-        age_s = st.selectbox(
-            "Age rating",
-            ages_ordered,
-            index=ages_ordered.index("Unknown") if "Unknown" in ages_ordered else 0,
-            key=f"comp_age_{suffix}",
-        )
-        plats_s = st.multiselect(
-            "Platforms", list(PLAT.values()), default=["Netflix"], key=f"comp_plats_{suffix}"
-        )
-        model_s = st.selectbox("Model", ["Random Forest", "XGBoost"], key=f"comp_model_{suffix}")
-        if st.button(f"Predict {default_label}", type="primary", key=f"comp_predict_{suffix}"):
-            use_genres = genres_s
-            if not use_genres and len(story_s.split()) >= 5:
-                weights, _, _ = infer_genres(story_s, get_recommender_bundle())
-                use_genres = [g for g, _ in story_genres(story_s, weights, genre_opts)]
-            if not use_genres:
-                st.warning(f"{default_label}: please select at least one genre or enter a longer story.")
-            else:
-                st.session_state[f"pitch_comp_{suffix}"] = run_pitch_prediction(
-                    year=year_s,
-                    runtime=runtime_s,
-                    is_tv=(kind_s == "TV Show"),
-                    platforms=plats_s,
-                    genres=use_genres,
-                    age=age_s,
-                    model_name=model_s,
-                    story=story_s,
-                    label=default_label,
-                )
-
-    comp1, comp2 = st.columns(2)
-    with comp1:
-        _pitch_form("a", "Pitch A")
-    with comp2:
-        _pitch_form("b", "Pitch B")
-
-    res_a = st.session_state.get("pitch_comp_a")
-    res_b = st.session_state.get("pitch_comp_b")
-    if res_a or res_b:
-        rcol1, rcol2 = st.columns(2)
-        if res_a:
-            with rcol1:
-                st.metric("Pitch A rating", f"{res_a['rating_point']:.1f} / 10", delta=res_a["verdict"])
-                st.caption(
-                    f"P(7.0+): **{res_a['prob_7plus']:.0%}** · 80% range: "
-                    f"**{res_a['rating_lo']:.1f}–{res_a['rating_hi']:.1f}** · {res_a['mode']}"
-                )
-        if res_b:
-            with rcol2:
-                st.metric("Pitch B rating", f"{res_b['rating_point']:.1f} / 10", delta=res_b["verdict"])
-                st.caption(
-                    f"P(7.0+): **{res_b['prob_7plus']:.0%}** · 80% range: "
-                    f"**{res_b['rating_lo']:.1f}–{res_b['rating_hi']:.1f}** · {res_b['mode']}"
-                )
-
-    if res_a and res_b:
-        st.markdown("#### Side-by-side comparison")
-        comp_table = pd.DataFrame(
-            [
-                {"Metric": "Format", "Pitch A": res_a["input_summary"]["type"], "Pitch B": res_b["input_summary"]["type"]},
-                {"Metric": "Predicted IMDb Rating", "Pitch A": f"{res_a['rating_point']:.1f}", "Pitch B": f"{res_b['rating_point']:.1f}"},
-                {"Metric": "Calibrated 80% Range", "Pitch A": f"{res_a['rating_lo']:.1f} – {res_a['rating_hi']:.1f}", "Pitch B": f"{res_b['rating_lo']:.1f} – {res_b['rating_hi']:.1f}"},
-                {"Metric": "Chance of 7.0+", "Pitch A": f"{res_a['prob_7plus']:.0%}", "Pitch B": f"{res_b['prob_7plus']:.0%}"},
-                {"Metric": "Verdict", "Pitch A": res_a["verdict"], "Pitch B": res_b["verdict"]},
-                {"Metric": "Model Agreement", "Pitch A": res_a["agreement"], "Pitch B": res_b["agreement"]},
-                {"Metric": "Comparable Median IMDb", "Pitch A": f"{res_a['comp_stats']['median']:.1f}" if res_a["comp_stats"].get("median") else "—", "Pitch B": f"{res_b['comp_stats']['median']:.1f}" if res_b["comp_stats"].get("median") else "—"},
-            ]
-        )
-        st.dataframe(comp_table, width="stretch", hide_index=True)
-
-        dr = res_a["rating_point"] - res_b["rating_point"]
-        dp = res_a["prob_7plus"] - res_b["prob_7plus"]
-        if dp > 0.01 or (abs(dp) <= 0.01 and dr > 0.05):
-            st.success(f"**Pitch A leads** (`{dp:+.0%}` chance of 7.0+, `{dr:+.1f}` predicted rating).")
-        elif dp < -0.01 or (abs(dp) <= 0.01 and dr < -0.05):
-            st.success(f"**Pitch B leads** (`{-dp:+.0%}` chance of 7.0+, `{-dr:+.1f}` predicted rating).")
-        else:
-            st.info("Both pitches have essentially the same predicted outcome.")
-
-    # ---------- Recent Pitch History ----------
-    if st.session_state.get("pitch_history"):
-        with st.expander("Recent pitch history (this session)"):
-            st.dataframe(pd.DataFrame(st.session_state["pitch_history"]), width="stretch", hide_index=True)
-            if st.button("Clear pitch history", key="clear_pitch_history"):
-                st.session_state["pitch_history"] = []
-                st.rerun()
+        render_pitch_result(st.session_state["simple_pitch_res"])
 
 
 # ---------------- navigation ----------------

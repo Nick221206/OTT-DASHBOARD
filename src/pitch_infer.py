@@ -436,6 +436,98 @@ def compute_what_if(
     return suggestions[:3]
 
 
+# Real story themes that correlate with 7.0+ IMDb ratings in the matched Netflix
+# training descriptions (n >= 35 titles per word).
+STORY_THEME_CANDIDATES = [
+    ("true", "Ground the story in real events or a true-inspired case (56% of similar titles score 7.0+)."),
+    ("change", "Focus on personal transformation or a character driving meaningful change (61% score 7.0+)."),
+    ("friendship", "Deepen the human bond or central friendship driving the plot (57% score 7.0+)."),
+    ("history", "Weave in a richer historical backdrop or era context (50% score 7.0+)."),
+    ("case", "Anchor the tension around a layered mystery or central investigation (50% score 7.0+)."),
+    ("power", "Raise the stakes with a psychological or political power struggle (55% score 7.0+)."),
+    ("writer", "Give the lead a distinct inner life, craft, or creative pursuit (58% score 7.0+)."),
+]
+
+# Real cliché keywords from the dataset that correlate with < 7.0 IMDb ratings.
+LOW_RATING_CLICHE_TERMS = {
+    "faces": 0.09,
+    "force": 0.14,
+    "girlfriend": 0.14,
+    "wedding": 0.15,
+    "criminal": 0.15,
+    "powers": 0.16,
+    "rescue": 0.16,
+    "deadly": 0.16,
+    "couple": 0.17,
+    "moves": 0.19,
+}
+
+
+def suggest_story_angles(
+    story,
+    base_rating,
+    base_prob,
+    reg_model,
+    clf_model,
+    cols,
+    tfidf,
+    year,
+    runtime,
+    is_tv,
+    plat_cols,
+    genres,
+    age,
+):
+    """Return genuine story-level advice: cliché flags + themes that lift this pitch."""
+    low_story = (story or "").lower()
+    cliche_notes = []
+    for word, rate in sorted(LOW_RATING_CLICHE_TERMS.items(), key=lambda kv: kv[1]):
+        if re.search(rf"\b{re.escape(word)}\b", low_story):
+            cliche_notes.append(
+                f"Your pitch uses **\"{word}\"** — only {rate:.0%} of titles with that pattern score 7.0+. "
+                "Try framing it with deeper character stakes instead of formulaic plot words."
+            )
+
+    story_ideas = []
+    for kw, advice in STORY_THEME_CANDIDATES:
+        if re.search(rf"\b{re.escape(kw)}\b", low_story):
+            continue
+        test_story = f"{story.strip()} {kw}".strip()
+        r_df = build_row(year, runtime, is_tv, plat_cols, genres, age, cols, tfidf, story=test_story)
+        new_r = float(np.clip(reg_model.predict(r_df)[0], 1.0, 10.0))
+        new_p = float(clf_model.predict_proba(r_df)[0, 1])
+        dr = new_r - base_rating
+        dp = new_p - base_prob
+        if dr >= 0.02 or dp >= 0.01:
+            story_ideas.append(
+                {
+                    "keyword": kw,
+                    "advice": advice,
+                    "new_rating": round(new_r, 1),
+                    "new_prob": round(new_p, 3),
+                    "delta_rating": round(dr, 2),
+                    "delta_prob": round(dp, 3),
+                }
+            )
+
+    story_ideas.sort(key=lambda s: (-s["delta_prob"], -s["delta_rating"]))
+    # If the specific model didn't jump on a single word, still show top 2 data-backed themes
+    if not story_ideas:
+        for kw, advice in STORY_THEME_CANDIDATES[:2]:
+            if not re.search(rf"\b{re.escape(kw)}\b", low_story):
+                story_ideas.append(
+                    {
+                        "keyword": kw,
+                        "advice": advice,
+                        "new_rating": None,
+                        "new_prob": None,
+                        "delta_rating": 0.0,
+                        "delta_prob": 0.0,
+                    }
+                )
+    return {"cliches": cliche_notes[:3], "ideas": story_ideas[:3]}
+
+
 def predict_pitch_full(
     year,
     runtime,
@@ -556,6 +648,26 @@ def predict_pitch_full(
         v1_clf=v1_clf_for_drivers,
     )
 
+    story_angles = (
+        suggest_story_angles(
+            info["story"],
+            rating_pt,
+            prob_7plus,
+            reg_model,
+            clf_model,
+            cols,
+            tfidf,
+            info["model_year"],
+            info["runtime"],
+            info["is_tv"],
+            info["plat_cols"],
+            info["genres"],
+            info["age"],
+        )
+        if prob_7plus < VERDICT_HIGH
+        else {"cliches": [], "ideas": []}
+    )
+
     fmt_label = "TV Show" if info["is_tv"] else "Movie"
     return {
         "rating_point": round(rating_pt, 1),
@@ -578,6 +690,7 @@ def predict_pitch_full(
         "matched_terms": matched_terms,
         "drivers": drivers,
         "what_if": what_if,
+        "story_angles": story_angles,
         "input_summary": {
             "type": fmt_label,
             "year": info["raw_year"],
