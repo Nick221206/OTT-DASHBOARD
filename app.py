@@ -1134,6 +1134,7 @@ def render_pitch_result(res):
     plats_txt = ", ".join(inp["platforms"]) or "Any platform"
     pills = "".join(f'<span class="pill">{html.escape(g)}</span>' for g in inp["genres"])
     pills += f'<span class="pill">{inp["type"]}</span>'
+    pills += f'<span class="pill">{inp["year"]}</span>'
     pills += f'<span class="pill">{inp["runtime"]} min</span>'
     pills += f'<span class="pill">{html.escape(inp["age"])}</span>'
     pills += f'<span class="pill">{html.escape(plats_txt)}</span>'
@@ -1258,6 +1259,13 @@ def page_predictor():
                 120 if kind == "Movie" else 45,
                 key="pitch_runtime",
             )
+            year = st.slider(
+                "Release year (dataset covers up to 2021)",
+                1950,
+                2021,
+                2021,
+                key="pitch_year",
+            )
             plats = st.multiselect("Platform", list(PLAT.values()), default=["Netflix"], key="pitch_plats")
 
             st.markdown("#### 3. Genres")
@@ -1287,7 +1295,7 @@ def page_predictor():
 
                 # Option 1: ALWAYS run genuine metadata-only prediction (zero text passed to ML models)
                 res = run_pitch_prediction(
-                    year=2021,
+                    year=year,
                     runtime=runtime,
                     is_tv=(kind == "TV Show"),
                     platforms=plats,
