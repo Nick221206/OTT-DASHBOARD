@@ -1,0 +1,3 @@
+Model,MAE,R2,IntervalCoverage_10_90,AvgIntervalWidth
+Random Forest,0.742,0.395,0.639,1.679
+XGBoost,0.75,0.387,,
