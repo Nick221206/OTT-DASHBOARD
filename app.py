@@ -32,21 +32,96 @@ px.defaults.color_discrete_sequence = ["#D7263D", "#4C9AFF", "#F5C518", "#2ECC71
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap');
-h1, h2, h3, .kpi, .card, .brand {font-family: 'Manrope', sans-serif !important;}
-.stButton button {border-radius: 999px; min-height: 44px; font-weight: 700; transition: transform .15s;}
-.stButton button:hover {transform: translateY(-2px);}
-.kpi, .card {box-shadow: 0 4px 16px rgba(0,0,0,.35);}
-@media (prefers-reduced-motion: reduce) {.stButton button, .card {transition: none;}}
-.block-container {padding-top: 2rem; max-width: 1250px;}
-h1, h2, h3 {letter-spacing: -0.5px;}
-.hero {background: radial-gradient(circle at 85% 10%, #6B2150, #1B1430 65%); padding: 44px 36px; border-radius: 26px; margin-bottom: 22px;}
-.hero h1 {margin: 0; font-size: 2.1rem; color: #fff;}
-.hero p {margin: 6px 0 0; color: #f1f1f1; opacity: .9;}
-.kpi {background: #1A1D26; border: 1px solid #2A2E3A; border-radius: 14px; padding: 18px 20px;}
-.kpi .v {font-size: 1.9rem; font-weight: 700; color: #FAFAFA;}
-.kpi .l {font-size: .8rem; color: #9AA0AE; text-transform: uppercase; letter-spacing: .06em;}
-.card {background: #1A1D26; border: 1px solid #2A2E3A; border-radius: 12px; overflow: hidden; margin-bottom: 18px; transition: transform .15s, border-color .15s;}
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap');
+
+.block-container {padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1220px;}
+h1, h2, h3, h4, .kpi, .card, .brand, .verdict-box {font-family: 'Manrope', sans-serif !important;}
+h1, h2, h3 {letter-spacing: -0.02em;}
+h4 {margin-top: 0.25rem; margin-bottom: 0.5rem; font-weight: 700;}
+
+/* Cohesive hero banner */
+.hero {
+  background: linear-gradient(135deg, #1B1D28 0%, #2A1420 65%, #3B1221 100%);
+  border: 1px solid rgba(215, 38, 61, 0.35);
+  padding: 28px 32px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+}
+.hero h1 {margin: 0; font-size: 1.95rem; font-weight: 800; color: #FFFFFF; line-height: 1.2;}
+.hero p {margin: 8px 0 0; color: #D4D7E0; font-size: 0.98rem; line-height: 1.45;}
+
+/* Uniform bordered panel cards */
+[data-testid="stVerticalBlockBorderWrapper"] {
+  background: #151821;
+  border: 1px solid #262B38 !important;
+  border-radius: 16px !important;
+  padding: 18px 20px !important;
+}
+
+/* Styled metric tiles with zero truncation */
+[data-testid="stMetric"] {
+  background: #1A1E29;
+  border: 1px solid #2A3040;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+[data-testid="stMetricLabel"] {
+  font-size: 0.78rem !important;
+  color: #9AA3B5 !important;
+  white-space: normal !important;
+  line-height: 1.25 !important;
+}
+[data-testid="stMetricValue"] {
+  font-size: 1.45rem !important;
+  font-weight: 800 !important;
+  color: #FFFFFF !important;
+}
+
+/* Verdict banner */
+.verdict-box {
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 10px 0 14px;
+  border: 1px solid;
+}
+.verdict-good {background: rgba(46, 204, 113, 0.12); border-color: rgba(46, 204, 113, 0.45); color: #A6F4C5;}
+.verdict-mid  {background: rgba(245, 197, 24, 0.12); border-color: rgba(245, 197, 24, 0.45); color: #FDE68A;}
+.verdict-low  {background: rgba(215, 38, 61, 0.14); border-color: rgba(215, 38, 61, 0.50); color: #FECACA;}
+.verdict-box strong {display: block; font-size: 1.02rem; margin-bottom: 2px; color: #FFFFFF;}
+.verdict-box span {font-size: 0.88rem; opacity: 0.92;}
+
+/* Factor chips */
+.factor-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  font-size: 0.88rem;
+  border: 1px solid #262B38;
+  background: #1A1E29;
+}
+.factor-pos {color: #4ADE80; font-weight: 700;}
+.factor-neg {color: #FB7185; font-weight: 700;}
+.tweak-card {
+  padding: 10px 13px;
+  border-radius: 10px;
+  margin-bottom: 7px;
+  background: #192231;
+  border: 1px solid #2A3B55;
+  font-size: 0.88rem;
+}
+.tweak-card b {color: #FFFFFF;}
+
+/* Buttons, KPIs, Cards */
+.stButton button {border-radius: 10px; min-height: 44px; font-weight: 700; transition: transform .15s, border-color .15s;}
+.stButton button:hover {transform: translateY(-1px);}
+.kpi {background: #161922; border: 1px solid #262B38; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(0,0,0,.28);}
+.kpi .v {font-size: 1.9rem; font-weight: 800; color: #FAFAFA; margin-top: 2px;}
+.kpi .l {font-size: .76rem; color: #9AA3B5; text-transform: uppercase; letter-spacing: .06em;}
+.card {background: #161922; border: 1px solid #262B38; border-radius: 12px; overflow: hidden; margin-bottom: 18px; transition: transform .15s, border-color .15s; box-shadow: 0 4px 16px rgba(0,0,0,.28);}
 .card:hover {transform: translateY(-4px); border-color: #D7263D;}
 .card img {width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block;}
 .card .ph {width: 100%; aspect-ratio: 2/3; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #232736;}
@@ -59,8 +134,10 @@ h1, h2, h3 {letter-spacing: -0.5px;}
 .soon .big {font-size: 3.2rem;}
 .soon h2 {margin: 10px 0 6px;}
 .soon p {color: #9AA0AE; max-width: 560px; margin: 0 auto;}
+.section-label {font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA3B5; font-weight: 700; margin: 14px 0 8px;}
 [data-testid="stSidebar"] {background: #1A1D26;}
 footer {visibility: hidden;}
+@media (prefers-reduced-motion: reduce) {.stButton button, .card {transition: none;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -194,76 +271,87 @@ def page_overview():
     def open_page(word):
         st.session_state["nav"] = next(name for name in PAGES if word in name)
 
-    main, side = st.columns([2, 1])
+    main, side = st.columns([2.2, 1], gap="medium")
     with main:
         hero("Find the next hit,<br>or your next watch.",
-             "Trends and rating predictions across Netflix, Prime Video, Hulu and Disney+")
-        st.button("Test a story idea", type="primary", on_click=open_page, args=("Pitch",))
-    for title, note, word in (("Pick by mood", "Five picks in one tap", "Mood"),
-                              ("Browse titles", "Posters, plots and cast", "Browse")):
-        with side.container(border=True):
-            st.button(title, width="stretch", on_click=open_page, args=(word,))
-            st.caption(note)
+             "Trends, forecasts and honest rating benchmarks across Netflix, Prime Video, Hulu and Disney+")
+        st.button("Open Pitch Predictor", type="primary", on_click=open_page, args=("Pitch",))
+    with side:
+        for title, note, word in (
+            ("Pick by mood", "Five curated picks in one tap", "Mood"),
+            ("Browse titles", "Posters, plots, ratings and cast", "Browse"),
+            ("Explore trends", "Genre & platform forecasts", "Trends"),
+        ):
+            with st.container(border=True):
+                st.button(title, width="stretch", on_click=open_page, args=(word,))
+                st.caption(note)
+    st.write("")
     df = load_platforms()
-    c = st.columns(3)
-    kpi(c[0], "Titles", f"{len(df):,}")
-    kpi(c[1], "Platforms", len(PLAT))
-    kpi(c[2], "Model accuracy (held-out titles)", "75%")
+    c = st.columns(4, gap="medium")
+    kpi(c[0], "Total titles", f"{len(df):,}")
+    kpi(c[1], "Rated titles", f"{int(df['imdb_rating'].notna().sum()):,}")
+    kpi(c[2], "Platforms", len(PLAT))
+    kpi(c[3], "Model accuracy", "75.6%")
     st.write("")
 
-    left, right = st.columns(2)
+    left, right = st.columns(2, gap="medium")
     g = df.explode("genre_list")["genre_list"].value_counts().head(12).reset_index()
     g.columns = ["Genre", "Titles"]
-    left.plotly_chart(style(px.bar(g.sort_values("Titles"), x="Titles", y="Genre",
-                                   orientation="h", title="Top 12 genres")))
+    with left.container(border=True):
+        st.plotly_chart(style(px.bar(g.sort_values("Titles"), x="Titles", y="Genre",
+                                     orientation="h", title="Top 12 genres")), width="stretch")
     split = df["type"].value_counts().reset_index()
     split.columns = ["Type", "Titles"]
-    right.plotly_chart(style(px.pie(split, names="Type", values="Titles",
-                                    title="Movies vs TV shows", hole=0.5)))
+    with right.container(border=True):
+        st.plotly_chart(style(px.pie(split, names="Type", values="Titles",
+                                     title="Movies vs TV shows", hole=0.52)), width="stretch")
 
     per = pd.DataFrame({"Platform": list(PLAT.values()),
                         "Titles": [int(df[c_].sum()) for c_ in PLAT]})
-    st.plotly_chart(style(px.bar(per, x="Platform", y="Titles", color="Platform",
-                                 title="Titles per platform")))
-    st.caption("Platform availability is a 2020-21 snapshot. A title on several platforms counts once for each.")
+    with st.container(border=True):
+        st.plotly_chart(style(px.bar(per, x="Platform", y="Titles", color="Platform",
+                                     title="Titles per platform")), width="stretch")
+    st.caption("Platform availability is a 2020–21 snapshot. A title available on multiple platforms counts once for each.")
 
 
 def page_trends():
-    st.title(" Trends and Platform Viewer")
+    hero("Trends & Platform Viewer", "Forecasts of Netflix title additions and cross-platform comparisons")
     tab1, tab2 = st.tabs(["Forecasts", "Platform comparison"])
 
     with tab1:
         fc, summ = load_forecasts()
-        series = st.selectbox("Genre or series", sorted(fc["series"].unique()))
+        c1, c2 = st.columns([1.2, 2], gap="medium")
+        series = c1.selectbox("Genre or series", sorted(fc["series"].unique()))
         d = fc[fc["series"] == series].sort_values("ds").reset_index(drop=True)
         n = 3 if series.startswith("Platform") else 36
         d["is_fc"] = False
         d.loc[d.index[-n:], "is_fc"] = True
         lo, hi = int(d["ds"].dt.year.min()), int(d["ds"].dt.year.max())
-        yr = st.slider("Year range", lo, hi, (lo, hi))
+        yr = c2.slider("Year range", lo, hi, (lo, hi))
         m = d[(d["ds"].dt.year >= yr[0]) & (d["ds"].dt.year <= yr[1])]
         hist, fut = m[~m["is_fc"]], m[m["is_fc"]]
 
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=hist["ds"], y=hist["yhat"], name="Model fit",
-                                 line=dict(color="#4C72B0")))
+                                 line=dict(color="#4C9AFF", width=2.2)))
         if not fut.empty:
             fig.add_trace(go.Scatter(x=fut["ds"], y=fut["yhat_upper"], line=dict(width=0),
                                      showlegend=False, hoverinfo="skip"))
             fig.add_trace(go.Scatter(x=fut["ds"], y=fut["yhat_lower"], fill="tonexty",
-                                     fillcolor="rgba(196,78,82,0.2)", line=dict(width=0),
+                                     fillcolor="rgba(215,38,61,0.18)", line=dict(width=0),
                                      name="Uncertainty range"))
             fig.add_trace(go.Scatter(x=fut["ds"], y=fut["yhat"], name="Forecast",
-                                     line=dict(color="#C44E52", dash="dash")))
+                                     line=dict(color="#D7263D", dash="dash", width=2.2)))
         fig.update_layout(title=f"{series}: titles added per period", yaxis_title="Titles")
-        st.plotly_chart(fig)
+        with st.container(border=True):
+            st.plotly_chart(style(fig), width="stretch")
 
         row = summ[summ["Series"].str.contains(series.replace("Platform: ", ""), regex=False)]
         if not row.empty:
             r = row.iloc[0]
-            st.write(f"**Trend:** {r['Trend']} ({r['Change_%']}% vs the last 12 months)")
+            st.info(f"**Trend:** {r['Trend']} ({r['Change_%']:+.1f}% vs the trailing baseline)")
         with st.expander("Forecast summary for all series"):
-            st.dataframe(summ)
+            st.dataframe(summ, width="stretch", hide_index=True)
         st.caption("Netflix series are monthly counts of titles added. Platform series use yearly "
                    "release counts, so treat them as indicative only.")
 
@@ -273,15 +361,18 @@ def page_trends():
         avg = pd.DataFrame({"Platform": list(PLAT.values()),
                             "Average IMDb rating": [rated.loc[rated[c] == 1, "imdb_rating"].mean()
                                                     for c in PLAT]})
-        st.plotly_chart(px.bar(avg, x="Platform", y="Average IMDb rating",
-                               title="Average IMDb rating by platform", range_y=[5, 7.5]))
         g = df.explode("genre_list")
         top8 = g["genre_list"].value_counts().head(8).index
         mix = pd.DataFrame({name: (g[g[c] == 1]["genre_list"].value_counts(normalize=True) * 100)
                             .reindex(top8).fillna(0) for c, name in PLAT.items()})
-        st.plotly_chart(px.imshow(mix.round(1), text_auto=True, aspect="auto",
-                                  color_continuous_scale="YlGnBu",
-                                  title="Genre mix by platform (% of genre tags)"))
+        p1, p2 = st.columns(2, gap="medium")
+        with p1.container(border=True):
+            st.plotly_chart(style(px.bar(avg, x="Platform", y="Average IMDb rating", color="Platform",
+                                         title="Average IMDb rating by platform", range_y=[5, 7.5])), width="stretch")
+        with p2.container(border=True):
+            st.plotly_chart(style(px.imshow(mix.round(1), text_auto=True, aspect="auto",
+                                            color_continuous_scale="YlGnBu",
+                                            title="Genre mix by platform (% of genre tags)")), width="stretch")
 
 
 def page_rating():
@@ -817,29 +908,42 @@ def show_pitch_fixes(base, genre_opts, age_opts):
 
 # clear story words decide the genre first; similar titles fill the gaps
 STORY_WORDS = {
-    "Crime": r"kill\w*|murder\w*|gun\w*|shot|police|detective|gangster\w*|robbery|heist",
-    "Thriller": r"kill\w*|murder\w*|gun\w*|kidnap\w*|conspiracy|revenge|hostage",
-    "Romance": r"love|romance|romantic|wedding|marry|marriage|dating",
-    "Horror": r"ghost\w*|haunt\w*|demon\w*|zombie\w*|curse\w*",
-    "Sci-Fi": r"alien\w*|robot\w*|spaceship\w*|time travel",
-    "Comedy": r"funny|comedy|hilarious|prank\w*",
+    "Biography": r"biograph\w*|biopic|true story|real[- ]life|legend\w*|great\s+warrior|hero\w*|martyr|leader|founder|freedom fighter|life of|memoir",
+    "War": r"war|warrior\w*|soldier\w*|army|battle\w*|nation|border|military|combat|troop\w*|fights?\s+for|died\s+for|sacrifice",
+    "History": r"history|historical|empire|kingdom|dynasty|king|queen|ancient|century|revolution|colonial|independence",
+    "Action": r"fight\w*|battle\w*|explosion|chase|mission|martial|spy|assassin|agent|combat|rescue",
+    "Adventure": r"journey|quest|expedition|island|treasure|explore|survival|wild",
+    "Crime": r"kill\w*|murder\w*|gun\w*|shot|police|detective|gangster\w*|robbery|heist|mafia|cartel|criminal",
+    "Thriller": r"kidnap\w*|conspiracy|revenge|hostage|suspect|chase|blackmail|thriller",
+    "Mystery": r"mystery|disappear\w*|clue|secret|missing|investigat\w*|puzzle|unsolved",
+    "Romance": r"love|romance|romantic|wedding|marry|marriage|dating|couple|heartbreak",
+    "Horror": r"ghost\w*|haunt\w*|demon\w*|zombie\w*|curse\w*|vampire|possess\w*|monster|nightmare",
+    "Sci-Fi": r"alien\w*|robot\w*|spaceship\w*|time travel|planet|galaxy|future|dystopi\w*|ai\b|cyber",
+    "Fantasy": r"magic\w*|wizard|witch|dragon|realm|supernatural|myth|curse\w*",
+    "Comedy": r"funny|comedy|hilarious|prank\w*|laugh|parody|satire|comedian",
+    "Sport": r"football|cricket|soccer|basketball|boxing|boxer|athlete|coach|olympic|champion|match|race|racing",
+    "Music": r"music\w*|singer|band|concert|rockstar|hip[- ]hop|rapper|song\w*|musician",
+    "Family": r"kids|child\w*|school|parent\w*|grandparent\w*|puppy|dog|friendship|teen\w*",
+    "Drama": r"family|struggle|grief|emotion\w*|sacrifice|loss|betrayal|courtroom|tragedy|died",
 }
 NON_FICTION = {"Documentary", "Reality-TV", "News", "Talk-Show", "Game-Show"}
 
 
-def story_genres(story, weights, options):
-    """Return up to 3 (genre, reason) pairs read from the story."""
+def story_genres(story, weights, options, max_sim=0.0):
+    """Return up to 3 (genre, reason) pairs read from the story (with keyword priority)."""
     found = []
     for g, pattern in STORY_WORDS.items():
         words = re.findall(rf"\b(?:{pattern})\b", story.lower())
         if words and g in options:
-            found.append((len(words), g, "words in your story: " + ", ".join(sorted(set(words)))))
+            found.append((len(words), g, "words: " + ", ".join(sorted(set(words))[:4])))
     picks = [(g, why) for _, g, why in sorted(found, key=lambda t: -t[0])][:3]
-    for g, _ in sorted(weights.items(), key=lambda kv: -kv[1]):
-        if len(picks) >= (2 if picks else 3):
-            break
-        if g in options and g not in NON_FICTION and g not in dict(picks):
-            picks.append((g, "common among similar titles"))
+    # Only fall back to similar-title votes when similarity is reasonably strong
+    if len(picks) < 2 and max_sim >= 0.22:
+        for g, _ in sorted(weights.items(), key=lambda kv: -kv[1]):
+            if len(picks) >= (2 if picks else 3):
+                break
+            if g in options and g not in NON_FICTION and g not in dict(picks):
+                picks.append((g, "from similar titles"))
     return picks
 
 
@@ -976,202 +1080,261 @@ def run_pitch_prediction(
     return res
 
 
+def count_matching_titles(is_tv, genres):
+    """Count real rated titles in the dataset that share the format and all selected genres."""
+    df = load_platforms().dropna(subset=["imdb_rating"])
+    target_type = "TV Show" if is_tv else "Movie"
+    sub = df[df["type"] == target_type]
+    if not genres:
+        return int(len(sub))
+    gset = set(genres)
+    return int(sub["genre_list"].apply(lambda gl: gset.issubset(set(gl))).sum())
+
+
 def render_pitch_result(res):
-    """Clean, simple, genuine result view for the Pitch Predictor."""
+    """Clean, honest, well-aligned result card for the metadata-based Pitch Predictor."""
     inp = res["input_summary"]
-    st.subheader("Your Result")
+    p = res["prob_7plus"]
 
-    c1, c2 = st.columns(2)
-    c1.metric("Predicted IMDb rating", f"{res['rating_point']:.1f} / 10")
-    c2.metric("Chance of good rating (7.0+)", f"{res['prob_7plus']:.0%}")
+    st.markdown("#### Prediction Result")
 
-    if res["prob_7plus"] >= 0.60:
-        st.success("**Good rating likely (7.0+)** — titles with these traits usually score well on IMDb.")
-    elif res["prob_7plus"] >= 0.40:
-        st.warning("**Borderline rating** — could go either way. Small tweaks below can push it toward 7.0+.")
+    # Non-truncated 3-column metrics
+    m1, m2, m3 = st.columns(3, gap="small")
+    m1.metric("Predicted IMDb", f"{res['rating_point']:.1f} / 10")
+    m2.metric("7.0+ chance", f"{p:.0%}")
+    m3.metric(f"{inp['type']} avg", f"{res['base_rate_7plus']:.0%}")
+
+    # Crisp verdict banner
+    if p >= 0.60:
+        st.markdown(
+            '<div class="verdict-box verdict-good">'
+            '<strong>Good rating likely (7.0+)</strong>'
+            '<span>Titles with this format, genre, and runtime usually score well on IMDb.</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+    elif p >= 0.40:
+        st.markdown(
+            '<div class="verdict-box verdict-mid">'
+            '<strong>Borderline rating (could go either way)</strong>'
+            '<span>A few format or genre tweaks below can lift the odds closer to 7.0+.</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
     else:
-        st.error("**Low rating likely (below 7.0)** — see below for why and how to make this pitch stronger.")
+        st.markdown(
+            '<div class="verdict-box verdict-low">'
+            '<strong>Below 7.0 more likely</strong>'
+            '<span>Based on past titles with similar setup — see why and real ways to improve the odds.</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
 
-    st.caption(
-        f"**Genres used:** {', '.join(inp['genres'])}  ·  **{inp['type']}**, {inp['runtime']} min  ·  "
-        f"**Platform:** {', '.join(inp['platforms']) or 'Any'}"
-    )
+    # Compact summary chips
+    plats_txt = ", ".join(inp["platforms"]) or "Any platform"
+    pills = "".join(f'<span class="pill">{html.escape(g)}</span>' for g in inp["genres"])
+    pills += f'<span class="pill">{inp["type"]}</span>'
+    pills += f'<span class="pill">{inp["runtime"]} min</span>'
+    pills += f'<span class="pill">{html.escape(inp["age"])}</span>'
+    pills += f'<span class="pill">{html.escape(plats_txt)}</span>'
+    st.markdown(pills, unsafe_allow_html=True)
+
+    # Honest rare-combo / sample-support check
+    match_cnt = res.get("dataset_match_count")
+    if match_cnt is not None and match_cnt < 25:
+        st.info(
+            f"**Small sample note:** Only **{match_cnt} rated {inp['type']} title"
+            f"{'' if match_cnt == 1 else 's'}** in the dataset share "
+            f"**{', '.join(inp['genres'])}**. Treat this estimate as directional."
+        )
 
     if res.get("genre_reasons"):
         st.caption(
-            "How genres were detected: "
-            + " · ".join(f"{g} ({why})" for g, why in res["genre_reasons"])
+            "Detected from story: "
+            + " · ".join(f"**{g}** ({why})" for g, why in res["genre_reasons"])
         )
+
+    # Only show mismatch warning when keyword detector genuinely disagreed
     if res.get("genre_mismatch_note"):
         st.warning(res["genre_mismatch_note"])
 
-    # Show only practical user-facing warnings (runtime/short story/mixed model signal)
-    for w in res.get("warnings", []):
-        if "clamped to 2021" in w:
-            continue
-        st.info(w)
-
-    # ---------- 1. Why it got this rating (genuine model drivers) ----------
-    st.markdown("#### Why it got this rating")
+    # ---------- 1. Why it got this rating (genuine metadata factors) ----------
     pos = res["drivers"]["positive"]
     neg = res["drivers"]["negative"]
-    if pos:
-        st.markdown("**Helped the rating (+)**")
+    if pos or neg:
+        st.markdown('<div class="section-label">Why it got this rating</div>', unsafe_allow_html=True)
         for d in pos[:3]:
-            st.markdown(f"- **{d['factor']}** (`{d['delta_rating']:+.2f}` rating)")
-    if neg:
-        st.markdown("**Lowered the rating (−)**")
+            st.markdown(
+                f'<div class="factor-row"><span>{html.escape(d["factor"])} '
+                f'<small style="color:#8B93A7;">({html.escape(d["detail"])})</small></span>'
+                f'<span class="factor-pos">{d["delta_rating"]:+.2f} IMDb</span></div>',
+                unsafe_allow_html=True,
+            )
         for d in neg[:3]:
-            st.markdown(f"- **{d['factor']}** (`{d['delta_rating']:+.2f}` rating)")
-    if not pos and not neg:
-        st.caption("No single factor strongly pushed this pitch above or below average.")
+            st.markdown(
+                f'<div class="factor-row"><span>{html.escape(d["factor"])} '
+                f'<small style="color:#8B93A7;">({html.escape(d["detail"])})</small></span>'
+                f'<span class="factor-neg">{d["delta_rating"]:+.2f} IMDb</span></div>',
+                unsafe_allow_html=True,
+            )
 
-    if res.get("matched_terms"):
-        words = ", ".join(f"`{t}`" for t, _ in res["matched_terms"][:5])
-        st.caption(f"Story words the model picked up: {words}")
-
-    # ---------- 2. How to make the story higher-rated (only when low/borderline) ----------
-    if res["prob_7plus"] < 0.60:
-        st.markdown("#### How to make this story higher-rated")
-
-        angles = res.get("story_angles", {})
-        if angles.get("cliches"):
-            for note in angles["cliches"]:
-                st.warning(note)
-
-        if angles.get("ideas"):
-            st.markdown("**Story ideas that work better in real 7.0+ titles:**")
-            for idea in angles["ideas"]:
-                lift = ""
-                if idea["delta_rating"] > 0 or idea["delta_prob"] > 0:
-                    lift = f" *(moves estimate to **{idea['new_rating']:.1f}**, `{idea['delta_prob']:+.0%}` chance of 7.0+)*"
-                st.markdown(f"- {idea['advice']}{lift}")
-
-        if res.get("what_if"):
-            st.markdown("**Format & genre tweaks (tested on the model):**")
-            for s in res["what_if"]:
-                st.markdown(
-                    f"- **{s['change']}** → **{s['new_rating']:.1f} / 10** "
-                    f"(`{s['delta_rating']:+.2f}` rating, **{s['new_prob']:.0%}** chance of 7.0+)"
-                )
+    # ---------- 2. Real ways to improve the odds (shown when low / borderline) ----------
+    if p < 0.60 and res.get("what_if"):
+        st.markdown('<div class="section-label">How to improve the odds (tested on the model)</div>', unsafe_allow_html=True)
+        for s in res["what_if"]:
+            st.markdown(
+                f'<div class="tweak-card"><b>{html.escape(s["change"])}</b><br>'
+                f'<span style="color:#B8C2D4;">New estimate: <b>{s["new_rating"]:.1f} / 10</b> '
+                f'({s["delta_rating"]:+.2f}) · <b>{s["new_prob"]:.0%}</b> chance of 7.0+ '
+                f'({s["delta_prob"]:+.0%})</span></div>',
+                unsafe_allow_html=True,
+            )
 
     # ---------- 3. Similar real titles (same format) ----------
     near = res.get("comparables", pd.DataFrame())
     cs = res.get("comp_stats", {})
     if not near.empty:
-        st.markdown(f"#### Similar real {cs.get('format', 'title')}s")
+        st.markdown(f'<div class="section-label">Similar real {cs.get("format", "title")}s</div>', unsafe_allow_html=True)
         if cs.get("count_rated"):
-            a, b = st.columns(2)
-            a.metric("Average IMDb rating", f"{cs['mean']:.1f}")
-            b.metric("Rated 7.0 or higher", f"{cs['share_7plus']:.0%}")
+            st.caption(
+                f"Benchmark average: **{cs['mean']:.1f} / 10**  ·  "
+                f"Rated 7.0+: **{cs['share_7plus']:.0%}**  ·  "
+                f"Range: **{cs['min']:.1f}–{cs['max']:.1f}**"
+            )
         disp = near[["title", "release_year", "listed_in", "imdb_rating"]].copy()
-        disp.columns = ["Title", "Year", "Genres", "IMDb rating"]
-        disp["IMDb rating"] = disp["IMDb rating"].round(1)
+        disp.columns = ["Title", "Year", "Genres", "IMDb"]
+        disp["IMDb"] = disp["IMDb"].round(1)
         st.dataframe(disp, width="stretch", hide_index=True)
 
-    # ---------- 4. Plain-English basis ----------
-    with st.expander("On what basis does the model give a good or bad rating?"):
+    # ---------- 4. Honest explainer ----------
+    with st.expander("How this score works (and its limits)"):
         st.markdown(
             """
-            - **Real dataset:** Trained on **12,569 movies and TV shows** across Netflix, Hulu, Prime Video, and Disney+ with real IMDb ratings.
-            - **Good vs. Low rule:** **7.0 or higher** on IMDb counts as a good rating. In the data, **62% of TV shows** score 7.0+, compared to **24% of movies** (38% overall).
-            - **What it looks at:** Format (Movie vs TV), runtime, genre mix (e.g., Documentary, History, Biography tend to score high; Horror and Thriller tend to score lower), platform, age rating, and key words from your story.
-            - **How accurate it is:** On unseen test titles, it predicts good vs. low ratings correctly **~76% of the time** (vs. **62%** by always guessing low) and averages **±0.74 points** error on the 1–10 scale.
-            - **What it cannot judge:** Acting, directing, screenplay quality, visuals, budget, or marketing — treat it as a reality check on past patterns, not a guarantee.
+            - **Metadata-only scoring (more accurate):** On our held-out test set of titles with real Netflix descriptions, **metadata alone beat adding 24-word TF-IDF blurbs** (`MAE 0.706 vs 0.734`, `ROC-AUC 0.814 vs 0.790`), so ratings use **Format, Runtime, Genres, Platform, Age rating, and Year** only.
+            - **What your story is used for:** Automatically detecting genres (when left blank) and finding similar real Netflix titles to benchmark against.
+            - **Good vs. Low rule:** **7.0+ on IMDb** counts as a good rating. Across **12,569 real titles**, **62% of TV shows** score 7.0+ vs **24% of movies** (38% overall).
+            - **What the model cannot judge:** Writing quality, acting, directing, cinematography, budget, or marketing.
             """
         )
 
 
 def page_predictor():
-    hero(" Pitch Predictor", "Describe your story to see its expected IMDb rating and how to make it stronger")
+    hero(
+        "Pitch Predictor",
+        "Genuine metadata-based IMDb prediction, honest benchmarks, and real format/genre tweaks.",
+    )
     cols, _, _ = get_pitch_bundle()
     genre_opts = sorted(c[6:] for c in cols if c.startswith("genre_"))
     age_opts = sorted(c[4:] for c in cols if c.startswith("age_"))
     ages_ordered = [a for a in AGE_ORDER if a in age_opts] + [a for a in age_opts if a not in AGE_ORDER]
 
-    left, right = st.columns([2, 1])
-    with left.container(border=True):
-        st.markdown("#### 1. Your story")
-        story = st.text_area(
-            "Your story (2 to 3 lines)",
-            height=120,
-            label_visibility="collapsed",
-            placeholder="A retired detective in Mumbai is pulled back into a case when his "
-            "former partner disappears, forcing him to face a conspiracy inside the police.",
-        )
+    left, right = st.columns([1.0, 1.2], gap="large")
 
-    with left.container(border=True):
-        st.markdown("#### 2. Details")
-        c1, c2 = st.columns(2)
-        kind = c1.radio("Type", ["Movie", "TV Show"], horizontal=True, key="pitch_kind")
-        runtime = c1.slider(
-            "Runtime (minutes, per episode for TV)",
-            15,
-            240,
-            110 if kind == "Movie" else 45,
-            key="pitch_runtime",
-        )
-        plats = c2.multiselect("Platform", list(PLAT.values()), default=["Netflix"], key="pitch_plats")
-        age = c2.selectbox(
-            "Age rating",
-            ages_ordered,
-            index=ages_ordered.index("13+") if "13+" in ages_ordered else 0,
-            key="pitch_age",
-        )
-
-    with left.container(border=True):
-        st.markdown("#### 3. Genres and prediction")
-        manual = st.multiselect(
-            "Override genres (optional — leave empty to detect from your story)",
-            genre_opts,
-            key="pitch_manual_genres",
-        )
-        clicked = st.button("Predict outcome", type="primary", key="pitch_predict_btn")
-
-    with right.container(border=True):
-        if clicked:
-            if len(story.split()) < 6 and not manual:
-                st.warning("Write a short 2–3 line story (or pick genres manually) to get a prediction.")
-                return
-            bundle = get_recommender_bundle()
-            weights, _, _ = infer_genres(story, bundle) if story.strip() else ({}, [], [])
-            read = story_genres(story, weights, genre_opts) if story.strip() else []
-            genres = manual or [g for g, _ in read]
-            if not genres:
-                st.warning("Couldn't detect a genre from your story. Add a bit more detail or pick genres above.")
-                return
-
-            res = run_pitch_prediction(
-                year=2021,  # newest year in the training data
-                runtime=runtime,
-                is_tv=(kind == "TV Show"),
-                platforms=plats,
-                genres=genres,
-                age=age,
-                model_name="XGBoost",
-                story=story,
-                label="Your Pitch",
+    with left:
+        with st.container(border=True):
+            st.markdown("#### 1. Pitch & Story *(optional)*")
+            story = st.text_area(
+                "Story summary",
+                height=105,
+                label_visibility="collapsed",
+                placeholder="Example: A real-life story of a great warrior who fights to defend his nation and sacrifices everything for freedom.",
+                key="pitch_story",
             )
-            res["genre_reasons"] = [] if manual else read
-            if manual and read and not (set(manual) & {g for g, _ in read}):
-                res["genre_mismatch_note"] = (
-                    f"Your story reads like {', '.join(g for g, _ in read)}, "
-                    f"but you selected {', '.join(manual)} — scoring your selected genres."
+            st.caption("Used to auto-detect genres (if left empty) and find similar real titles — not to judge writing quality.")
+
+            st.markdown("#### 2. Format & Release")
+            c1, c2 = st.columns(2, gap="small")
+            kind = c1.radio("Format", ["Movie", "TV Show"], horizontal=True, key="pitch_kind")
+            age = c2.selectbox(
+                "Age rating",
+                ages_ordered,
+                index=ages_ordered.index("13+") if "13+" in ages_ordered else 0,
+                key="pitch_age",
+            )
+            runtime = st.slider(
+                "Runtime (minutes, per episode for TV)",
+                15,
+                240,
+                120 if kind == "Movie" else 45,
+                key="pitch_runtime",
+            )
+            plats = st.multiselect("Platform", list(PLAT.values()), default=["Netflix"], key="pitch_plats")
+
+            st.markdown("#### 3. Genres")
+            manual = st.multiselect(
+                "Choose genres (leave empty to auto-detect from your story)",
+                genre_opts,
+                key="pitch_manual_genres",
+            )
+            clicked = st.button("Predict Rating", type="primary", width="stretch", key="pitch_predict_btn")
+
+    with right:
+        with st.container(border=True):
+            if clicked:
+                if not manual and len(story.split()) < 4:
+                    st.warning("Please pick at least one genre or write a short story description.")
+                    return
+
+                bundle = get_recommender_bundle()
+                weights, _, sims = infer_genres(story, bundle) if story.strip() else ({}, [], np.array([0.0]))
+                max_sim = float(np.max(sims)) if len(sims) else 0.0
+                read = story_genres(story, weights, genre_opts, max_sim=max_sim) if story.strip() else []
+                genres = manual or [g for g, _ in read]
+
+                if not genres:
+                    st.warning("Couldn't detect a clear genre from your text. Please pick genres in Step 3.")
+                    return
+
+                # Option 1: ALWAYS run genuine metadata-only prediction (zero text passed to ML models)
+                res = run_pitch_prediction(
+                    year=2021,
+                    runtime=runtime,
+                    is_tv=(kind == "TV Show"),
+                    platforms=plats,
+                    genres=genres,
+                    age=age,
+                    model_name="Random Forest",
+                    story="",
+                    label="Your Pitch",
                 )
-            st.session_state["simple_pitch_res"] = res
+                # Still use the story to find similar real titles for benchmarking
+                if story.strip():
+                    try:
+                        comp_df, comp_stats = find_comparable_titles(story, genres, kind == "TV Show")
+                        res["comparables"] = comp_df
+                        res["comp_stats"] = comp_stats
+                    except Exception:
+                        pass
 
-        if "simple_pitch_res" not in st.session_state:
-            st.markdown("#### Your Result")
-            st.caption(
-                "Enter your story on the left and click **Predict outcome** to see:\n\n"
-                "- Whether it's likely to get a **good (7.0+)** or **low** IMDb rating\n"
-                "- **Why** the model gave that score\n"
-                "- **How to make the story stronger** if it scores low\n"
-                "- Similar real movies or TV shows"
-            )
-            return
+                res["dataset_match_count"] = count_matching_titles(kind == "TV Show", genres)
+                res["genre_reasons"] = [] if manual else read
 
-        render_pitch_result(st.session_state["simple_pitch_res"])
+                # Only show mismatch warning when real keyword matches disagreed with manual selection
+                keyword_reads = [g for g, why in read if why.startswith("words:")]
+                if manual and keyword_reads and not (set(manual) & set(keyword_reads)):
+                    res["genre_mismatch_note"] = (
+                        f"Your story keywords suggest {', '.join(keyword_reads)}, "
+                        f"but you selected {', '.join(manual)} — scoring your selected genres."
+                    )
+                st.session_state["simple_pitch_res"] = res
+
+            if "simple_pitch_res" not in st.session_state:
+                st.markdown("#### Ready to evaluate")
+                st.caption(
+                    "Pick your format, runtime, platform, and genres (or describe your story) "
+                    "and click **Predict Rating** to see:"
+                )
+                st.markdown(
+                    """
+                    - **Predicted IMDb rating** and **7.0+ chance** (compared to average movies/TV)
+                    - **Exact factors** that helped or lowered the score
+                    - **Real tweaks** tested on the model to lift the odds
+                    - **Similar real titles** with actual IMDb ratings
+                    """
+                )
+                return
+
+            render_pitch_result(st.session_state["simple_pitch_res"])
 
 
 # ---------------- navigation ----------------
