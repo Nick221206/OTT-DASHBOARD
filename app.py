@@ -1140,6 +1140,11 @@ def render_pitch_result(res):
     pills += f'<span class="pill">{html.escape(plats_txt)}</span>'
     st.markdown(pills, unsafe_allow_html=True)
 
+    if inp["year"] > 2021:
+        st.caption(
+            f"Note: **{inp['year']}** is beyond the 2021 training catalogue — scored using the latest **2021** release-era baseline."
+        )
+
     # Honest rare-combo / sample-support check
     match_cnt = res.get("dataset_match_count")
     if match_cnt is not None and match_cnt < 25:
@@ -1260,11 +1265,12 @@ def page_predictor():
                 key="pitch_runtime",
             )
             year = st.slider(
-                "Release year (dataset covers up to 2021)",
+                "Release year",
                 1950,
-                2021,
-                2021,
+                2030,
+                2026,
                 key="pitch_year",
+                help="Training data covers up to 2021; future years (2022–2030) use the 2021 release-era baseline.",
             )
             plats = st.multiselect("Platform", list(PLAT.values()), default=["Netflix"], key="pitch_plats")
 
